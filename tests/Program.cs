@@ -207,4 +207,27 @@ Check(MapNpcLabels.Get(ActorKind.FriendlyNpc,101,"", "商人")=="商人","NPC na
 Check(MapNpcLabels.Get(ActorKind.FriendlyNpc,101," ",null)=="NPC #101","NPC absent real name uses id fallback");
 Check(MapNpcLabels.Get(ActorKind.OtherPlayer,101,"private name")=="附近玩家","player name excluded from NPC helper");
 Check(MapNpcLabels.Get(ActorKind.Hostile,21,"\n\t")== "NPC #21","blank/control NPC name fallback");
+Check(GlassCatalog.Families.Count==14&&GlassCatalog.Families.Select(f=>f.Id).Distinct().Count()==14,"14 Rotation family identities");
+Check(GlassCatalog.Migrate(null,0)=="Quantum Violet"&&GlassCatalog.Migrate(null,1)=="Abyssal Sapphire"&&GlassCatalog.Migrate(null,2)=="Aurora","legacy three palette hues preserved");
+Check(GlassCatalog.Migrate("Amber Eclipse",0)=="Amber Eclipse"&&GlassCatalog.Migrate(null,0,true)=="Neutral","explicit glass choice preserved, fresh defaults neutral");
+Check(GlassCatalog.Density(-10)==0&&GlassCatalog.Density(101)==100,"density clamp");
+foreach(var family in GlassCatalog.Families)
+foreach(bool light in new[]{false,true})
+foreach(int density in new[]{0,65,100})
+{
+    var g=GlassCatalog.Resolve(family.Id,light,density);var p=g.Palette;
+    var swatch=light?family.Day:family.Night;
+    Check(p.Window==swatch.Background&&p.Surface==swatch.Panel&&g.RawAccent==swatch.Accent,$"{g.Name} exact Rotation base, panel and accent @ {density}");
+    Check(g.BodyOpacity>=.71f&&g.BodyOpacity<=1&&g.ControlOpacity>=g.BodyOpacity&&g.ControlOpacity<=1,$"{g.Name} opacity bounds @ {density}");
+    if(density==65)Check(g.BodyOpacity<.98f,$"{g.Name} glass default remains visibly translucent");
+    uint[] inks=[p.Text,p.Muted,p.Accent,p.Secondary,p.Warning];
+    foreach(uint scene in new[]{0u,0xffffffu})
+    {
+        uint root=GlassCatalog.Composite(p.Window,scene,g.BodyOpacity);
+        uint wash=GlassCatalog.Composite(g.Wash,root,GlassCatalog.WashOpacity);
+        uint[] backgrounds=[root,wash,GlassCatalog.Composite(p.Surface,wash,.42f),GlassCatalog.Composite(p.Surface,root,.42f),
+            GlassCatalog.Composite(p.Raised,scene,g.ControlOpacity),GlassCatalog.Composite(p.Hover,scene,g.ControlOpacity),GlassCatalog.Composite(p.Selected,scene,g.ControlOpacity),p.Surface,p.Window];
+        Check(backgrounds.All(bg=>inks.All(ink=>ThemePalette.Contrast(ink,bg)>=4.5)),$"{g.Name} actual composited text contrast @ {density}/{scene}");
+    }
+}
 Console.WriteLine($"{passed} PASS");

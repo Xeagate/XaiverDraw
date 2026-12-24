@@ -23,11 +23,16 @@ for token in ["首頁 Home","DrawHome()","fight.Update(","DrawFightLog()","DrawO
 for token in ["UltimateCatalog.Load()","ultimate.Active(client.TerritoryType,config.Enabled,config.EnabledUltimateDuties,config.EnabledUltimateRules)","ultimateFrames.Draw(active && config.Enabled","config.EnabledUltimateDuties","config.EnabledUltimateRules","phase.Rules.Count==0","UltimateCatalog.Partial.Contains","Save();"]:
     assert token in s,token
 theme=(Path(__file__).resolve().parents[1]/'src/Plugin/DrawThemeScope.cs').read_text()
-assert "using var localStyle=new DrawThemeScope(Palette)" in s
+assert "using var localStyle=new DrawThemeScope(glass)" in s and "DrawGlassSurface.Draw(glass)" in s
 assert "ImGui.SetNextWindowSize(new Vector2(850,700)" in s
 assert "ImGui.PushStyleColor" in theme and "ImGui.PopStyleColor(colors)" in theme and "ImGui.PushStyleVar" in theme and "ImGui.PopStyleVar(vars)" in theme
 assert "GetStyle()" not in theme and "Font" not in theme
-assert "ThemePalette.SafeIndex(config.Theme)" in s and "config.Theme=theme;Save()" in s
+assert "GlassCatalog.Migrate(config.GlassFamily,config.Theme" in s and "config.GlassFamily=option.Family.Id;Save()" in s
+assert "config.GlassDensity=GlassCatalog.Density(density)" in s and "config.GlassDay=true;Save()" in s
+glass=(Path(__file__).resolve().parents[1]/'src/Plugin/DrawGlassSurface.cs').read_text()
+assert "AddRectFilledMultiColor" in glass and "PushClipRect" in glass and "PopClipRect" in glass
+assert "GetWindowDrawList" in glass and "Hook<" not in glass and "GetForegroundDrawList" not in glass
+assert "C(ImGuiCol.WindowBg,p.Window,0)" in theme
 assert "pi.UiBuilder.OpenConfigUi+=OpenSettingsPage" in s and "pi.UiBuilder.OpenConfigUi-=OpenSettingsPage" in s
 assert 'ImGui.Button("設定與說明"))OpenSettingsPage()' in s and 'if(entry.dest==6)OpenSettingsPage()' in s
 assert "if(navigation.SettingsOpen)" in s and "CloseSettingsPage(false)" in s and "CloseSettingsPage(true)" in s

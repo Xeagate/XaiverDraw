@@ -25,7 +25,10 @@ public sealed class Config : IPluginConfiguration
     public List<Rule> Rules { get; set; } = [];
     public List<ManualShape> Manual { get; set; } = [];
     public float Zoom { get; set; } = 4;
-    public int Theme { get; set; } = 0;
+    public int Theme { get; set; } = 0; // legacy 0.1.5–0.1.7 palette index
+    public string? GlassFamily {get;set;}
+    public bool GlassDay {get;set;}
+    public int GlassDensity {get;set;}=GlassCatalog.DefaultDensity;
     public float ReadingScale {get;set;}=ReadingLayout.DefaultScale;
 }
 public sealed class Plugin : IDalamudPlugin
@@ -39,8 +42,10 @@ public sealed class Plugin : IDalamudPlugin
     readonly Config config;
     readonly WorkspaceNavigation navigation=new();
     float workspaceFontSize=16;
-    ThemePalette Palette=>ThemePalette.All[ThemePalette.SafeIndex(config.Theme)];
-    static readonly string[] ThemeNames=ThemePalette.All.Select(p=>p.Name).ToArray();
+    GlassLook glass=null!;
+    ThemePalette Palette=>glass.Palette;
+    static readonly GlassLook[] NightSwatches=GlassCatalog.Families.Select(f=>GlassCatalog.Resolve(f.Id,false,GlassCatalog.DefaultDensity)).ToArray();
+    static readonly GlassLook[] DaySwatches=GlassCatalog.Families.Select(f=>GlassCatalog.Resolve(f.Id,true,GlassCatalog.DefaultDensity)).ToArray();
     readonly IDataManager data;
     readonly ITextureProvider textures;
     readonly IPartyList party;
@@ -88,10 +93,12 @@ public sealed class Plugin : IDalamudPlugin
     public Plugin(IDalamudPluginInterface pi, IClientState client, IObjectTable objects, IGameGui gui, ICommandManager commands, ICondition condition,IDataManager data,ITextureProvider textures,IPartyList party)
     {
         this.pi=pi; this.client=client; this.objects=objects; this.gui=gui; this.commands=commands; this.condition=condition;this.data=data;this.textures=textures;this.party=party;
-        config=pi.GetPluginConfig() as Config ?? new();
+        var savedConfig=pi.GetPluginConfig() as Config;
+        config=savedConfig??new();
         homeIcon=textures.GetFromManifestResource(typeof(Plugin).Assembly,"XaiverDraw.Icon.png");
         var oldVersion=config.Version;
-        config.Version=2;config.Theme=ThemePalette.SafeIndex(config.Theme);config.ReadingScale=ReadingLayout.Scale(config.ReadingScale);
+        config.Version=2;config.GlassFamily=GlassCatalog.Migrate(config.GlassFamily,config.Theme,savedConfig is null);config.GlassDensity=GlassCatalog.Density(config.GlassDensity);
+        glass=GlassCatalog.Resolve(config.GlassFamily,config.GlassDay,config.GlassDensity);config.ReadingScale=ReadingLayout.Scale(config.ReadingScale);
         config.EnabledUltimateDuties=(config.EnabledUltimateDuties??[]).Where(id=>ultimate.Fights.Any(f=>f.Territory==id)).Distinct().ToList();
         config.EnabledUltimateRules=(config.EnabledUltimateRules??[]).Where(key=>ultimate.Fights.SelectMany(f=>f.Rules).Any(r=>UltimateCatalog.Key(r)==key)).Distinct().ToList();
         config.DisabledModules=(config.DisabledModules??[]).Where(k=>k is not null && k.Territory>0 && k.Name is {Length:>0 and <=48}).Distinct().Take(256).ToList();
@@ -317,11 +324,14 @@ public sealed class Plugin : IDalamudPlugin
     }
     void DrawSettings(bool active,Vector3 center,List<Cast> actors,IReadOnlyList<MapActor> markers,MapIdentity currentMap,IReadOnlyList<StyledSegment> rules,IReadOnlyList<StyledSegment> manual,IReadOnlyList<StyledSegment> draft)
     {
-        using var localStyle=new DrawThemeScope(Palette);
+        if(glass.Family.Id!=config.GlassFamily||glass.Light!=config.GlassDay||glass.Density!=config.GlassDensity)
+            glass=GlassCatalog.Resolve(config.GlassFamily,config.GlassDay,config.GlassDensity);
+        using var localStyle=new DrawThemeScope(glass);
         ImGui.SetNextWindowSize(new Vector2(850,700),ImGuiCond.FirstUseEver);
         if(ImGui.Begin("Xaiver Draw｜機制工作台",ref window))
         {
             ImGui.SetWindowFontScale(ReadingLayout.Scale(config.ReadingScale));workspaceFontSize=ImGui.GetFontSize();
+            DrawGlassSurface.Draw(glass);
             ImGui.TextColored(Palette.Color(Palette.Accent),"XAIVER  /  DRAW");FlowNext();
             ImGui.TextColored(Palette.Color(Palette.Muted),"機制視覺化工作台");
             ImGui.TextWrapped("輪廓是自訂預覽，不是正式傷害判定；無自動操作。");
@@ -491,7 +501,13 @@ public sealed class Plugin : IDalamudPlugin
             else dl.AddCircleFilled(p,5,col,20);
             if(showFacing){var d=new Vector2(MathF.Sin(marker.Facing),MathF.Cos(marker.Facing));dl.AddLine(p,p+d*13,col,2);}
             if(marker.Id==selected && !replay)dl.AddCircle(p,10,0xFFFFFFFF,20,1.5f);
-            if(showLabels)dl.AddText(ImGui.GetFont(),ImGui.GetFontSize(),p+new Vector2(8,-ImGui.GetFontSize()/2),0xFFFFFFFF,marker.Alias+(marker.Casting?$" 技能 {marker.Action}":""));
+            if(showLabels)
+            {
+                string label=marker.Alias+(marker.Casting?$" 技能 {marker.Action}":"");
+                var lp=p+new Vector2(8,-ImGui.GetFontSize()/2);var extent=ImGui.CalcTextSize(label);
+                dl.AddRectFilled(lp-new Vector2(2,1),lp+extent+new Vector2(2,1),0xDF101623,3);
+                dl.AddText(ImGui.GetFont(),ImGui.GetFontSize(),lp,0xFFFFFFFF,label);
+            }
         }
         dl.PopClipRect();
         dl.AddRect(pos,end,Palette.Packed(Palette.Border),8);
@@ -531,7 +547,7 @@ public sealed class Plugin : IDalamudPlugin
             ImGui.Image(wrap.Handle,new Vector2(64,64));FlowNext(22);
         }
         ImGui.BeginGroup();
-        ImGui.TextWrapped("v0.1.7.0｜機制視覺化工作台");
+        ImGui.TextWrapped("v0.1.8.0｜機制視覺化工作台");
         ImGui.TextWrapped($"主題：{Palette.Name}");
         ImGui.TextWrapped("本機觀察與自訂機制預覽");
         ImGui.EndGroup();
@@ -887,13 +903,42 @@ public sealed class Plugin : IDalamudPlugin
     void DrawHelp()
     {
         Section("外觀","主題只套用在 Xaiver Draw 視窗");
-        int theme=ThemePalette.SafeIndex(config.Theme);
-        FieldLabel("主題配色");if(ImGui.Combo("##主題配色",ref theme,ThemeNames,ThemeNames.Length)){config.Theme=theme;Save();}
+        ImGui.TextWrapped("液態玻璃・主題配色");
+        if(ImGui.RadioButton("夜幕",!config.GlassDay)){config.GlassDay=false;Save();}FlowNext();
+        if(ImGui.RadioButton("晝出",config.GlassDay)){config.GlassDay=true;Save();}
+        var swatches=config.GlassDay?DaySwatches:NightSwatches;
+        int columns=Math.Clamp((int)(ImGui.GetContentRegionAvail().X/Math.Max(140,13*ImGui.GetFontSize())),1,4);
+        if(ImGui.BeginTable("##GlassFamilies",columns,ImGuiTableFlags.SizingStretchSame))
+        {
+            foreach(var option in swatches)
+            {
+                ImGui.TableNextColumn();ImGui.PushID(option.Family.Id);
+                var pal=option.Palette;bool chosen=option.Family.Id==config.GlassFamily;
+                ImGui.PushStyleColor(ImGuiCol.Button,pal.Color(chosen?pal.Selected:pal.Surface));
+                ImGui.PushStyleColor(ImGuiCol.ButtonHovered,pal.Color(pal.Hover));
+                ImGui.PushStyleColor(ImGuiCol.ButtonActive,pal.Color(pal.Selected));
+                ImGui.PushStyleColor(ImGuiCol.Text,pal.Color(pal.Text));
+                bool clicked;
+                try{clicked=ImGui.Button((chosen?"✓ ":"")+option.Family.Name,new Vector2(-1,ImGui.GetFrameHeight()+4));}
+                finally{ImGui.PopStyleColor(4);}
+                var lo=ImGui.GetItemRectMin()+new Vector2(2);var hi=ImGui.GetItemRectMax()-new Vector2(2);
+                if(hi.X>lo.X&&hi.Y>lo.Y)ImGui.GetWindowDrawList().AddRect(lo,hi,pal.Packed(chosen?option.RawAccent:pal.Border),6,ImDrawFlags.RoundCornersAll,chosen?2:1);
+                if(clicked){config.GlassFamily=option.Family.Id;Save();}
+                ImGui.PopID();
+            }
+            ImGui.EndTable();
+        }
+        ImGui.TextWrapped($"目前：{glass.Name}");
+        int density=config.GlassDensity;FieldLabel("玻璃底色濃度");
+        if(ImGui.SliderInt("##玻璃底色濃度",ref density,0,100,"%d%%"))config.GlassDensity=GlassCatalog.Density(density);
+        if(ImGui.IsItemDeactivatedAfterEdit())Save();
+        ImGui.TextWrapped("十四款 Xaiver 同系列色系，每款有晝出與夜幕。保留清晰文字與浮層反光；不使用背景模糊或折射。");
+        if(ImGui.Button("恢復預設玻璃外觀")){config.GlassFamily="Neutral";config.GlassDay=false;config.GlassDensity=GlassCatalog.DefaultDensity;Save();}
         FieldLabel("工作台文字大小（相對於遊戲原字體）");
         float scale=ReadingLayout.Scale(config.ReadingScale);
         if(ImGui.SliderFloat("##文字大小",ref scale,ReadingLayout.MinScale,ReadingLayout.MaxScale,"%.2f×")){config.ReadingScale=ReadingLayout.Scale(scale);Save();}
         if(ImGui.Button("預設文字大小")){config.ReadingScale=ReadingLayout.DefaultScale;Save();}
-        ImGui.TextWrapped("深色玻璃質感、柔和邊緣光與清晰文字。文字倍率只影響本工作台；視窗縮小改用換行與捲動，不自動縮小文字。");
+        ImGui.TextWrapped("文字倍率只影響本工作台；視窗縮小改用換行與捲動，不自動縮小文字。");
         Section("使用說明");
         ImGui.TextWrapped("手動畫布以自己或選定的敵方 NPC 為基準。讀條規則支援施法者、自己、原生讀條目標及固定座標。延遲為本機首次觀察後計時，不是命中訊號；不支援地面指定點或複雜多段機制。離線僅為示意設計。");
         ImGui.TextWrapped("資料只存在本機，遊戲外掛不會修改遊戲目標、移動、施放技能或聯網。");
