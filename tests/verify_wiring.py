@@ -9,7 +9,7 @@ for token in ['IDalamudPlugin', 'commands.AddHandler("/xaiverdraw"', 'commands.R
               'client.TerritoryChanged+=TerritoryChanged','client.TerritoryChanged-=TerritoryChanged',
               'DrawEngine.Frame(', 'gui.WorldToScreen(', 'StatusFlags.Hostile',
               'npc.IsCasting','npc.CastActionId','npc.CastActionType','client.IsPvP',
-              'ConditionFlag.BetweenAreas','if(!window) preview=false']:
+              'ConditionFlag.BetweenAreas','if(!window) {preview=false;manualWorld=false;}', 'observation.Update(active && window && record', 'Arena.ManualFrame(', 'Arena.MapPoint(', 'DrawRules()', 'DrawManual()', 'DrawObservations()', 'Populate(o.Territory,o.Action)']:
     assert token in s, token
 for token in ['UseAction(', 'ExecuteCommand(', 'SendPacket(', 'ActionManager.', 'HttpClient','Task.Run(', 'unsafe', 'Hook<']:
     assert token not in s, token

@@ -3,7 +3,7 @@ using System.Numerics;
 namespace XaiverDraw.Core;
 public enum Shape { Circle, Ring, Cone, Rectangle }
 public sealed record Rule(uint Territory, uint Action, Shape Shape, float Radius = 10, float Inner = 5,
-    float Angle = 90, float Width = 6, float Length = 15, bool Enabled = true)
+    float Angle = 90, float Width = 6, float Length = 15, bool Enabled = true, string Label = "")
 {
     public bool Valid => Territory is > 0 and <= int.MaxValue && Action is > 0 and <= int.MaxValue && GeometryValid;
     public bool GeometryValid => Enum.IsDefined(Shape) && Finite(Radius, .5f, 100) &&
@@ -16,7 +16,7 @@ public record Cast(uint Territory, uint Action, ulong ObjectId, bool Enemy, bool
 public record Segment(Vector3 A, Vector3 B);
 public static class DrawEngine
 {
-    public const int MaxRules = 256, MaxActors = 64;
+    public const int MaxRules = 256, MaxActors = 64, MaxSegments = 8192;
     public static bool IsFinite(Vector3 p) => float.IsFinite(p.X) && float.IsFinite(p.Y) && float.IsFinite(p.Z);
     public static bool Matches(Rule r, Cast c) => r.Enabled && r.Valid && c.Enemy && c.Casting && c.NativeAction &&
         c.ObjectId != 0 && c.Territory == r.Territory && c.Action == r.Action &&
@@ -50,17 +50,22 @@ public static class DrawEngine
         return lines;
     }
     // A fresh snapshot every draw: no lingering cast or preview after context disappears.
+    public static void Append(List<Segment> lines, IEnumerable<Segment> added)
+    {
+        lines.AddRange(added.Take(Math.Max(0,MaxSegments-lines.Count)));
+    }
     public static IReadOnlyList<Segment> Frame(bool active, uint territory, IEnumerable<Rule> rules, IEnumerable<Cast> casts,
         Rule? preview = null, Vector3? previewCenter = null, float previewFacing = 0)
     {
         if (!active || territory==0) return [];
         var result = new List<Segment>();
         var selected = rules.Take(MaxRules).Where(r=>r.Valid && r.Enabled && r.Territory==territory)
-            .GroupBy(r=>r.Action).ToDictionary(g=>g.Key,g=>g.First());
+            .GroupBy(r=>r.Action).ToDictionary(g=>g.Key,g=>g.Distinct().Take(8).ToArray());
         foreach(var cast in casts.Take(MaxActors).DistinctBy(c=>c.ObjectId))
-            if(cast.Territory==territory && selected.TryGetValue(cast.Action,out var r) && Matches(r,cast))
-                result.AddRange(Geometry(r,cast.Center,cast.Facing));
-        if(preview is not null && previewCenter.HasValue) result.AddRange(Geometry(preview,previewCenter.Value,previewFacing));
+            if(cast.Territory==territory && selected.TryGetValue(cast.Action,out var matching))
+                foreach (var r in matching)
+                    if (Matches(r,cast)) Append(result,Geometry(r,cast.Center,cast.Facing));
+        if(preview is not null && previewCenter.HasValue) Append(result,Geometry(preview,previewCenter.Value,previewFacing));
         return result;
     }
 }
