@@ -12,6 +12,7 @@ using NativeGameObject=FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
 using NativeCharacter=FFXIVClientStructs.FFXIV.Client.Game.Character.Character;
 using Dalamud.Game.Command;
 using Dalamud.Plugin;
+using Dalamud.Plugin.Ipc;
 using Dalamud.Plugin.Services;
 using XaiverDraw.Core;
 
@@ -26,6 +27,7 @@ public sealed class Config : IPluginConfiguration
     public List<string> EnabledUcobObjectives {get;set;}=[];
     public List<string> EnabledUcobPartyShared {get;set;}=[];
     public bool Enabled { get; set; }
+    public bool BmrReferenceEnabled {get;set;}
     public List<Rule> Rules { get; set; } = [];
     public List<ManualShape> Manual { get; set; } = [];
     public float Zoom { get; set; } = 4;
@@ -44,6 +46,8 @@ public sealed class Plugin : IDalamudPlugin
     readonly ICommandManager commands;
     readonly ICondition condition;
     readonly Config config;
+    readonly ICallGateSubscriber<uint,ulong,string> bmrReference;
+    string bmrReferenceStatus="尚未啟用";
     readonly WorkspaceNavigation navigation=new();
     float workspaceFontSize=16;
     GlassLook glass=null!;
@@ -105,6 +109,7 @@ public sealed class Plugin : IDalamudPlugin
         this.pi=pi; this.client=client; this.objects=objects; this.gui=gui; this.commands=commands; this.condition=condition;this.data=data;this.textures=textures;this.party=party;
         var savedConfig=pi.GetPluginConfig() as Config;
         config=savedConfig??new();
+        bmrReference=pi.GetIpcSubscriber<uint,ulong,string>("XaiverBossModReborn.Draw.ReferenceV1");
         homeIcon=textures.GetFromManifestResource(typeof(Plugin).Assembly,"XaiverDraw.Icon.png");
         var oldVersion=config.Version;
         config.Version=2;config.GlassFamily=GlassCatalog.Migrate(config.GlassFamily,config.Theme,savedConfig is null);config.GlassDensity=GlassCatalog.Density(config.GlassDensity);
@@ -240,7 +245,24 @@ public sealed class Plugin : IDalamudPlugin
         var extraParty=extraRules.Any(r=>r.Trigger!=UcobTrigger.SharedSelfCast)?
             ReadUcobParty(extraRules.Any(r=>r.Trigger==UcobTrigger.Status),local!.GameObjectId):[];
         var extraLines=UcobPartyShared.Frame(extraRules.Length>0,client.TerritoryType,extraRules,extraCasts,extraParty,local?.GameObjectId??0);
-        var ruleLines=customLines.Concat(builtinLines).Concat(hazardLines).Concat(extraLines).Concat(objectiveLines).Take(DrawEngine.MaxSegments).ToArray();
+        IReadOnlyList<StyledSegment> bmrLines=[];
+        bmrReferenceStatus=config.BmrReferenceEnabled?"等待絕巴哈進戰及 BMR 資料":"尚未啟用";
+        if(BmrReference.Eligible(active,config.Enabled&&config.BmrReferenceEnabled&&config.EnabledUltimateDuties.Contains(BmrReference.Territory),
+            inDuty,condition[ConditionFlag.InCombat],client.TerritoryType,local?.GameObjectId??0))
+        {
+            try
+            {
+                if(BmrReference.TryRead(bmrReference.InvokeFunc(client.TerritoryType,local!.GameObjectId),client.TerritoryType,local.GameObjectId,out var bmrSnapshot))
+                {
+                    bmrReferenceStatus=$"BMR 已提供 {bmrSnapshot!.Shapes.Length} 個範圍輪廓";
+                    bmrLines=BmrReference.Lines(bmrSnapshot,local.Position.Y);
+                }
+                else bmrReferenceStatus="BMR 尚無目前有效資料";
+            }
+            catch(Exception){bmrReferenceStatus="BMR 未提供此參考介面";}
+        }
+        var ownLines=customLines.Concat(builtinLines).Concat(hazardLines).Concat(extraLines).Concat(objectiveLines).Take(DrawEngine.MaxSegments).ToArray();
+        var ruleLines=ownLines.Concat(bmrLines.Take(Math.Max(0,DrawEngine.MaxSegments-ownLines.Length))).ToArray();
         var manualLines=ManualLines(config.Manual,manualCenter,manualFacing);
         var draftLines=preview?ManualLines([manualDraftActive?ManualDraft():manualDraft],manualCenter,manualFacing):[];
         var currentMap=new MapIdentity(client.TerritoryType,client.MapId);
@@ -935,6 +957,12 @@ public sealed class Plugin : IDalamudPlugin
             var fightSummary=ucob?$"{fight.Rules.Count()} 個讀條＋{UcobHazards.Catalog.Count} 個地面＋{UcobPartyShared.Catalog.Count} 個其他＋{UcobObjectives.Catalog.Count} 個中立輪廓":$"{fight.Rules.Count()} 個讀條範圍";
             if(ImGui.TreeNode($"{fight.Name}（{fight.Code}）｜{fightSummary}"))
             {
+                if(ucob)
+                {
+                    bool bmrEnabled=config.BmrReferenceEnabled;
+                    if(ImGui.Checkbox("BMR 即時範圍輔助（唯讀）",ref bmrEnabled)){config.BmrReferenceEnabled=bmrEnabled;Save();}
+                    ColoredWrap(Palette.Color(Palette.Muted),bmrReferenceStatus+"。需相容的 Xaiver BossMod Reborn；紫色為獨立參考，非完整機制或安全位置。");
+                }
                 foreach(var phase in fight.Phases)
                 {
                     ImGui.PushID(phase.Name);

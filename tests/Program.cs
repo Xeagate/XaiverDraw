@@ -234,4 +234,5 @@ foreach(int density in new[]{0,65,100})
     }
 }
 CatalogEvidenceTests.Run(Check);
+BmrReferenceTests.Run(Check);
 Console.WriteLine($"{passed} PASS");

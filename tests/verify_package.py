@@ -11,10 +11,10 @@ with zipfile.ZipFile(package) as z:
     for name in names:
         p = pathlib.PurePosixPath(name)
         assert not p.is_absolute() and '..' not in p.parts and '\\' not in name
-    assert {'XaiverDraw.dll', 'XaiverDraw.Core.dll', 'XaiverDraw.json', 'LICENSE-BossModReborn.txt','UltimatePack-README.md','UCoB-Hazard-Evidence.md','UCoB-Party-Shared-Evidence.md','UCoB-Neutral-Evidence.md'} <= names
+    assert {'XaiverDraw.dll', 'XaiverDraw.Core.dll', 'XaiverDraw.json', 'LICENSE-BossModReborn.txt','UltimatePack-README.md','UCoB-Hazard-Evidence.md','UCoB-Party-Shared-Evidence.md','UCoB-Neutral-Evidence.md','BMR-Reference-V1.md'} <= names
     manifest=json.loads(z.read('XaiverDraw.json'))
     assert manifest['InternalName']=='XaiverDraw'
     assert manifest['DalamudApiLevel']==15
-    assert manifest['AssemblyVersion']=='0.1.11.0'
+    assert manifest['AssemblyVersion']=='0.1.12.0'
     assert not any(n.startswith(('Dalamud.', 'FFXIVClientStructs.')) for n in names)
     print('PASS zip CRC/path/required assemblies/version/API15/host dependency isolation')
