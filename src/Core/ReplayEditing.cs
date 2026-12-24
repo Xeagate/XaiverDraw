@@ -52,6 +52,8 @@ public static class LiveActorLabels
         clean=clean.Trim();return clean.Length>0?clean:null;
     }
     public static string Display(MapActor actor,IReadOnlyDictionary<ulong,string> names,bool replay)
-        => !replay&&actor.Kind is ActorKind.Self or ActorKind.Party or ActorKind.OtherPlayer&&names.TryGetValue(actor.Id,out var name)
-            ?name+"｜"+actor.Alias:actor.Alias;
+    {
+        if(replay||actor.Kind is not (ActorKind.Self or ActorKind.Party or ActorKind.OtherPlayer))return actor.Alias;
+        return names.TryGetValue(actor.Id,out var name)&&Clean(name) is {} clean?clean:$"#{actor.Id:X}";
+    }
 }

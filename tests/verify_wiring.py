@@ -34,8 +34,12 @@ assert "AddRectFilledMultiColor" in glass and "PushClipRect" in glass and "PopCl
 assert "GetWindowDrawList" in glass and "Hook<" not in glass and "GetForegroundDrawList" not in glass
 assert "C(ImGuiCol.WindowBg,p.Window,0)" in theme
 assert "pi.UiBuilder.OpenConfigUi+=OpenSettingsPage" in s and "pi.UiBuilder.OpenConfigUi-=OpenSettingsPage" in s
-assert 'ImGui.Button("設定與說明"))OpenSettingsPage()' in s and 'if(entry.dest==6)OpenSettingsPage()' in s
-assert "if(navigation.SettingsOpen)" in s and "CloseSettingsPage(false)" in s and "CloseSettingsPage(true)" in s
+assert 'ImGui.Button("設定與說明")' not in s and 'if(entry.dest==6)OpenSettingsPage()' in s
+assert 'ImGui.BeginTabBar("工作台",ImGuiTabBarFlags.FittingPolicyScroll)' in s
+assert 'ImGui.BeginTabItem("設定與說明",nav==WorkspaceNavigation.Settings' in s
+assert s.index('ImGui.BeginTabItem("圖形資料庫 Library"') < s.index('ImGui.BeginTabItem("設定與說明"')
+assert 'nav=WorkspaceNavigation.Settings;toRules=false;' in s
+assert "navigation.SettingsOpen" not in s and "CloseSettingsPage(" not in s
 assert 'OpenPopup("設定")' not in s and 'BeginPopupModal("設定")' not in s and 'OpenPopup("首頁設定")' not in s and 'BeginPopupModal("首頁設定")' not in s
 assert s.count("DrawHelp();")==1
 assert "ImGui.SetWindowFontScale(ReadingLayout.Scale(config.ReadingScale))" in s
@@ -59,7 +63,7 @@ assert "visibleMarkers,actors,ruleLines" in s and "ReplayEditing.Preview(mapReco
 assert "ReplayEditing.CopyForSave(r,config.Rules)" in s
 assert "MapNpcAlias(npc,ActorKind.Hostile)" in s and "if(obj is IPlayerCharacter)return MapNpcLabels.Get" in s
 home=s.split("void DrawHome()",1)[1].split("void DrawActorPanel()",1)[0]
-assert "BeginChild(" not in home and "MatchChildReadingScale" not in home and "entry.detail" in home and "home-glass-cards" in home and "cardSize" in home
+assert "BeginChild(" not in home and "MatchChildReadingScale" not in home and "entry.detail" in home and "home-glass-cards" in home and "DrawWorkspaceCard(entry.title,entry.detail,entry.dest)" in home and "HomeCardLayout.Columns(" in home and "ImGui.Button("##glass-card",cardSize)" in home and "WorkspaceCardIcons.Draw(" in home and "HomeCardLayout.Wrap(" in home
 print('PASS actual entry-point wiring, module gates, observed map/fight source and anonymized local export boundary')
 assert 'static unsafe UcobEventSample? ReadUcobEvent' in s
 body=s.split('static unsafe UcobEventSample? ReadUcobEvent',1)[1].split('static string PlayerAlias',1)[0]
@@ -105,3 +109,10 @@ assert 'SplatoonNpcRule.SaveCandidate(candidate,sheets,config.Rules)' in s and '
 assert '確認另存' in ui and 'saveNpcCandidate(candidate)' in ui
 assert 'OrderByDescending(r=>r.RequiredNpcNameId!=0)' in s
 print('PASS local disabled NPC rule save, actual NameId snapshot and replay selection')
+
+map_loader=s.split('void LoadMap(MapIdentity identity)',1)[1].split('void DrawMap(',1)[0]
+assert "row.DiscoveryFlag!=0" not in map_loader and "MapProjection.Resolve(identity,row.RowId,row.TerritoryType.RowId" in map_loader
+assert 'MapUtil.WorldToMap(new Vector2(100,-100),row)' in map_loader and 'data.FileExists(path)' in map_loader
+assert '遊戲原圖' in s and '不含探索遮罩' in s and '重新讀取底圖' in s
+assert 'MapActorColor(marker)' in s and 'MapActorColor(a)' in s
+print('PASS exact native map row and two-point calibration with visible fallback reasons, shared actor category colors')

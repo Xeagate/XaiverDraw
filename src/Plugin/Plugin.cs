@@ -142,8 +142,7 @@ public sealed class Plugin : IDalamudPlugin
     void TerritoryChanged(uint _) { livePlayerNames.Clear();actorSearch="";preview=false;manualWorld=false;selected=0;frames.Reset();ultimateFrames.Reset();nativeCasts.Reset();mapIdentity=null;loadedIdentity=null;mapTexture=null;mapProjection=null; }
     void MapChanged(uint _) => TerritoryChanged(0);
     void Open() { if (!disposed) window=true; }
-    void OpenSettingsPage(){if(disposed)return;window=true;nav=-1;toRules=false;navigation.OpenSettings();}
-    void CloseSettingsPage(bool home){nav=home?navigation.GoHome():navigation.Back();}
+    void OpenSettingsPage(){if(disposed)return;window=true;nav=WorkspaceNavigation.Settings;toRules=false;}
     static string CleanLabel(string? s) => string.IsNullOrWhiteSpace(s)?"未命名":s.Trim()[..Math.Min(48,s.Trim().Length)];
     Rule Draft()=>new((uint)Math.Max(0,territory),(uint)Math.Max(0,action),(Shape)shape,radius,inner,angle,width,length,true,CleanLabel(label),CleanLabel(moduleName),ImGui.ColorConvertFloat4ToU32(color),(Anchor)anchorType,fixedX,fixedY,fixedZ,ruleHeading,delay,duration,draftNpcNameId);
     ManualShape ManualDraft()=>new(CleanLabel(label),Draft() with{RequiredNpcNameId=0},dx,dz,heading);
@@ -490,50 +489,41 @@ public sealed class Plugin : IDalamudPlugin
             if(ImGui.Checkbox("啟用讀條規則",ref enabled)){config.Enabled=enabled;Save();}
             FlowNext(); ImGui.Text(active?$"區域 ID：{client.TerritoryType}　敵方 NPC：{actors.Count}":"未連線／轉區：離線設計預覽");
             ImGui.Separator();
-            if(navigation.SettingsOpen)
+            if(ImGui.BeginTabBar("工作台",ImGuiTabBarFlags.FittingPolicyScroll))
             {
-                ImGui.TextColored(Palette.Color(Palette.Accent),"設定與說明");ImGui.Separator();
-                if(ImGui.Button("回上一頁"))CloseSettingsPage(false);
-                FlowNext();if(ImGui.Button("回首頁"))CloseSettingsPage(true);
-                DrawHelp();
-            }
-            else
-            {
-                if(ImGui.Button("設定與說明"))OpenSettingsPage();
-                if(!navigation.SettingsOpen && ImGui.BeginTabBar("工作台"))
+                if(ImGui.BeginTabItem("首頁 Home",nav==0?ImGuiTabItemFlags.SetSelected:ImGuiTabItemFlags.None)){navigation.VisitWorkspace(0);if(nav==0)nav=-1; DrawHome();ImGui.EndTabItem();}
+                if(ImGui.BeginTabItem("模組 Modules",nav==1?ImGuiTabItemFlags.SetSelected:ImGuiTabItemFlags.None)) { navigation.VisitWorkspace(1);if(nav==1)nav=-1;DrawModules(); ImGui.EndTabItem(); }
+                if(ImGui.BeginTabItem("快速繪圖 Quick Draw",(toRules||nav==2)?ImGuiTabItemFlags.SetSelected:ImGuiTabItemFlags.None))
                 {
-                    if(ImGui.BeginTabItem("首頁 Home",nav==0?ImGuiTabItemFlags.SetSelected:ImGuiTabItemFlags.None)){navigation.VisitWorkspace(0);if(nav==0)nav=-1; DrawHome();ImGui.EndTabItem();}
-                    if(ImGui.BeginTabItem("模組 Modules",nav==1?ImGuiTabItemFlags.SetSelected:ImGuiTabItemFlags.None)) { navigation.VisitWorkspace(1);if(nav==1)nav=-1;DrawModules(); ImGui.EndTabItem(); }
-                    if(ImGui.BeginTabItem("快速繪圖 Quick Draw",(toRules||nav==2)?ImGuiTabItemFlags.SetSelected:ImGuiTabItemFlags.None))
-                    {
-                        navigation.VisitWorkspace(2);toRules=false;if(nav==2)nav=-1;
-                        if(ImGui.RadioButton("讀條規則",!quickManual))quickManual=false;FlowNext();
-                        if(ImGui.RadioButton("手動圖形",quickManual))quickManual=true;
-                        ActivateDraft(quickManual);
-                        if(quickManual)DrawManual();else DrawRules();
-                        ImGui.EndTabItem();
-                    }
-                    if(ImGui.BeginTabItem("即時戰場 Live Map",nav==4?ImGuiTabItemFlags.SetSelected:ImGuiTabItemFlags.None))
-                    { navigation.VisitWorkspace(4);if(nav==4)nav=-1;
-                        if(ReadingLayout.Split(ImGui.GetContentRegionAvail().X,ImGui.GetFontSize()) && ImGui.BeginTable("live-split",2,ImGuiTableFlags.Resizable))
-                        {
-                            ImGui.TableSetupColumn("地圖",ImGuiTableColumnFlags.WidthStretch,2);
-                            ImGui.TableSetupColumn("角色",ImGuiTableColumnFlags.WidthStretch,1);
-                            ImGui.TableNextColumn();DrawMap(active,center,actors,markers,currentMap,rules,manual,draft);
-                            ImGui.TableNextColumn();if(ImGui.BeginChild("actor-scroll",new Vector2(0,ReadingLayout.PanelHeight(ImGui.GetContentRegionAvail().Y,ImGui.GetFontSize(),true)),false)){MatchChildReadingScale();DrawActorPanel();}ImGui.EndChild();ImGui.EndTable();
-                        }
-                        else
-                        {
-                            DrawMap(active,center,actors,markers,currentMap,rules,manual,draft);
-                            if(ImGui.BeginChild("actor-scroll-stacked",new Vector2(0,ReadingLayout.PanelHeight(ImGui.GetContentRegionAvail().Y,ImGui.GetFontSize(),false)),true)){MatchChildReadingScale();DrawActorPanel();}
-                            ImGui.EndChild();
-                        }
-                        ImGui.EndTabItem();
-                    }
-                    if(ImGui.BeginTabItem("戰鬥記錄 Fight Log",nav==3?ImGuiTabItemFlags.SetSelected:ImGuiTabItemFlags.None)) {navigation.VisitWorkspace(3);if(nav==3)nav=-1;DrawFightLog(); ImGui.EndTabItem(); }
-                    if(ImGui.BeginTabItem("圖形資料庫 Library",nav==5?ImGuiTabItemFlags.SetSelected:ImGuiTabItemFlags.None)) {navigation.VisitWorkspace(5);if(nav==5)nav=-1;DrawObservedLibrary(); DrawLibrary(); ImGui.EndTabItem(); }
-                    ImGui.EndTabBar();
+                    navigation.VisitWorkspace(2);toRules=false;if(nav==2)nav=-1;
+                    if(ImGui.RadioButton("讀條規則",!quickManual))quickManual=false;FlowNext();
+                    if(ImGui.RadioButton("手動圖形",quickManual))quickManual=true;
+                    ActivateDraft(quickManual);
+                    if(quickManual)DrawManual();else DrawRules();
+                    ImGui.EndTabItem();
                 }
+                if(ImGui.BeginTabItem("即時戰場 Live Map",nav==4?ImGuiTabItemFlags.SetSelected:ImGuiTabItemFlags.None))
+                { navigation.VisitWorkspace(4);if(nav==4)nav=-1;
+                    if(ReadingLayout.Split(ImGui.GetContentRegionAvail().X,ImGui.GetFontSize()) && ImGui.BeginTable("live-split",2,ImGuiTableFlags.Resizable))
+                    {
+                        ImGui.TableSetupColumn("地圖",ImGuiTableColumnFlags.WidthStretch,2);
+                        ImGui.TableSetupColumn("角色",ImGuiTableColumnFlags.WidthStretch,1);
+                        ImGui.TableNextColumn();DrawMap(active,center,actors,markers,currentMap,rules,manual,draft);
+                        ImGui.TableNextColumn();if(ImGui.BeginChild("actor-scroll",new Vector2(0,ReadingLayout.PanelHeight(ImGui.GetContentRegionAvail().Y,ImGui.GetFontSize(),true)),false)){MatchChildReadingScale();DrawActorPanel();}ImGui.EndChild();ImGui.EndTable();
+                    }
+                    else
+                    {
+                        DrawMap(active,center,actors,markers,currentMap,rules,manual,draft);
+                        if(ImGui.BeginChild("actor-scroll-stacked",new Vector2(0,ReadingLayout.PanelHeight(ImGui.GetContentRegionAvail().Y,ImGui.GetFontSize(),false)),true)){MatchChildReadingScale();DrawActorPanel();}
+                        ImGui.EndChild();
+                    }
+                    ImGui.EndTabItem();
+                }
+                if(ImGui.BeginTabItem("戰鬥記錄 Fight Log",nav==3?ImGuiTabItemFlags.SetSelected:ImGuiTabItemFlags.None)) {navigation.VisitWorkspace(3);if(nav==3)nav=-1;DrawFightLog(); ImGui.EndTabItem(); }
+                if(ImGui.BeginTabItem("圖形資料庫 Library",nav==5?ImGuiTabItemFlags.SetSelected:ImGuiTabItemFlags.None)) {navigation.VisitWorkspace(5);if(nav==5)nav=-1;DrawObservedLibrary(); DrawLibrary(); ImGui.EndTabItem(); }
+                if(ImGui.BeginTabItem("設定與說明",nav==WorkspaceNavigation.Settings?ImGuiTabItemFlags.SetSelected:ImGuiTabItemFlags.None))
+                {navigation.VisitWorkspace(WorkspaceNavigation.Settings);if(nav==WorkspaceNavigation.Settings)nav=-1;DrawHelp();ImGui.EndTabItem();}
+                ImGui.EndTabBar();
             }
             if(!string.IsNullOrEmpty(message)){ImGui.Separator();ColoredWrap(Palette.Color(Palette.Warning),message);}
         }
@@ -542,19 +532,24 @@ public sealed class Plugin : IDalamudPlugin
     void LoadMap(MapIdentity identity)
     {
         if(loadedIdentity==identity)return;
-        loadedIdentity=identity;mapProjection=null;mapTexture=null;mapNote="示意圖：此區域沒有可驗證的地圖紋理。";
+        loadedIdentity=identity;mapProjection=null;mapTexture=null;
+        mapNote="示意圖：尚未取得目前地圖資料。";
         try
         {
+            if(identity.Territory==0||identity.MapId==0){mapNote="示意圖：遊戲尚未回報目前地圖 ID。";return;}
             var sheet=data.GetExcelSheet<Map>();
-            if(!sheet.TryGetRow(identity.MapId,out var row) || row.TerritoryType.RowId!=identity.Territory || row.DiscoveryFlag!=0) return;
-            var projection=new MapProjection(identity,row.SizeFactor,row.OffsetX,row.OffsetY,row.Id.ExtractText());
-            if(!projection.Valid || projection.TexturePath is not {} path || !data.FileExists(path))return;
-            var display=MapUtil.WorldToMap(Vector2.Zero,row);
-            var normalized=(display-Vector2.One)*(row.SizeFactor/4096f);
-            if(Vector2.Distance(normalized,projection.WorldToUv(Vector2.Zero))>.0001f)return;
-            mapProjection=projection;mapTexture=textures.GetFromGame(path);mapNote="地圖載入中…暫以示意圖顯示。";
+            if(!sheet.TryGetRow(identity.MapId,out var row)){mapNote="示意圖：目前 Map ID 無資料列。";return;}
+            if(row.TerritoryType.RowId!=identity.Territory){mapNote="示意圖：目前地圖與區域 ID 不符，不套用其他地圖。";return;}
+            // DiscoveryFlag is region-exploration metadata, not texture availability.
+            // This layer is the local static map texture, not the game's dynamic exploration overlay.
+            var projection=MapProjection.Resolve(identity,row.RowId,row.TerritoryType.RowId,row.SizeFactor,row.OffsetX,row.OffsetY,row.Id.ExtractText(),row.DiscoveryFlag);
+            if(projection is null||projection.TexturePath is not {} path){mapNote="示意圖：地圖資源 ID 或比例無效。";return;}
+            if(!projection.IsCalibrated(MapUtil.WorldToMap(Vector2.Zero,row),MapUtil.WorldToMap(new Vector2(100,-100),row)))
+            {mapNote="示意圖：地圖座標校準未通過，不顯示可能錯位的底圖。";return;}
+            if(!data.FileExists(path)){mapNote="示意圖：目前遊戲客戶端沒有此原始地圖紋理。";return;}
+            mapTexture=textures.GetFromGame(path);mapProjection=projection;mapNote="地圖紋理載入中…";
         }
-        catch(Exception){mapProjection=null;mapTexture=null;mapNote="示意圖：地圖資料無法讀取。";}
+        catch(Exception){mapProjection=null;mapTexture=null;mapNote="示意圖：遊戲地圖資料或紋理讀取失敗。";}
     }
     void DrawMap(bool active,Vector3 center,List<Cast> actors,IReadOnlyList<MapActor> markers,MapIdentity currentMap,IReadOnlyList<StyledSegment> rules,IReadOnlyList<StyledSegment> manual,IReadOnlyList<StyledSegment> draft)
     {
@@ -615,7 +610,11 @@ public sealed class Plugin : IDalamudPlugin
         if(!replay&&mapSourceCount>markers.Count)ImGui.TextWrapped($"本機共有 {mapSourceCount} 個符合條件的已載入物件，地圖上限 {MapRecording.MaxActors}，優先自己／隊友／敵方。");
         if(markers.All(a=>a.Kind==ActorKind.Self))ImGui.TextWrapped(replay?"本次回放快照沒有其他已觀察角色。":active?"本機目前未觀察到其他符合條件的角色；可能尚未載入、不可選取或不在附近。不是整張地圖只有自己。":"未連線或切換區域中；無即時角色資料。");
         if(ImGui.Button("縮放至已觀察角色"))fitObserved=true;
-        LoadMap(currentMap);
+        if(showMapTexture)
+        {
+            FlowNext();if(ImGui.Button("重新讀取底圖")){loadedIdentity=null;mapTexture=null;mapProjection=null;}
+            LoadMap(currentMap);
+        }
         var size=new Vector2(Math.Max(160,ImGui.GetContentRegionAvail().X),ReadingLayout.MapHeight(ImGui.GetContentRegionAvail().Y-2*ImGui.GetFontSize(),ImGui.GetFontSize()));
         if(fitObserved){fitObserved=false;if(mapView.Fit(markers.Where(MapMarkerVisible),size)){config.Zoom=mapView.Zoom;Save();}else message="目前沒有足夠的可顯示角色可框選。";}
         var pos=ImGui.GetCursorScreenPos();
@@ -630,14 +629,28 @@ public sealed class Plugin : IDalamudPlugin
         Vector2 Point(Vector3 p)=>mapView.Screen(new(p.X,p.Z),mid);
         dl.AddRectFilled(pos,end,Palette.Packed(Palette.Window),8);dl.PushClipRect(pos,end,true);
         bool real=false;
-        if(showMapTexture && mapProjection is {} projection && mapTexture is {} texture &&
-            (active || replay) && projection.IsInMap(player) && texture.TryGetWrap(out var wrap,out _) &&
-            wrap.Width==2048 && wrap.Height==2048)
+        string layerNote=!showMapTexture?"示意圖：已關閉地圖背景。":mapNote;
+        if(showMapTexture&&mapProjection is {} projection&&mapTexture is {} texture)
         {
-            var tl=mapView.Screen(projection.UvToWorld(Vector2.Zero),mid);
-            var br=mapView.Screen(projection.UvToWorld(Vector2.One),mid);
-            dl.AddImage(wrap.Handle,tl,br,Vector2.Zero,Vector2.One);
-            real=true;
+            if(!markers.Any(m=>m.Kind==ActorKind.Self&&m.Valid))
+                layerNote="示意圖：尚未取得角色定位，不能校準底圖。";
+            else if(!projection.IsInMap(player))
+                layerNote="示意圖：角色世界座標不在所選地圖範圍內。";
+            else try
+            {
+                if(!texture.TryGetWrap(out var wrap,out var textureError))
+                    layerNote=textureError is null?"示意圖：地圖紋理載入中。":"示意圖：地圖紋理載入失敗，可重新讀取底圖。";
+                else if(wrap.Width!=2048||wrap.Height!=2048)
+                    layerNote=$"示意圖：地圖紋理尺寸 {wrap.Width} × {wrap.Height} 不符合支援比例。";
+                else
+                {
+                    var tl=mapView.Screen(projection.UvToWorld(Vector2.Zero),mid);
+                    var br=mapView.Screen(projection.UvToWorld(Vector2.One),mid);
+                    dl.AddImage(wrap.Handle,tl,br,Vector2.Zero,Vector2.One);
+                    real=true;
+                    layerNote=$"遊戲原圖：{projection.AssetId}（Map {currentMap.MapId}）；不含探索遮罩、原生地圖圖示或碰撞判定。";
+                }
+            }catch(Exception){layerNote="示意圖：地圖紋理無法繪製，可重新讀取底圖。";}
         }
         if(!real)
         {
@@ -656,9 +669,7 @@ public sealed class Plugin : IDalamudPlugin
         {
             if(!MapMarkerVisible(marker))continue;
             var p=Point(marker.Position);if(p.X<pos.X||p.X>end.X||p.Y<pos.Y||p.Y>end.Y)continue;shown++;
-            uint col=marker.Dead?0xFF909090:marker.Kind switch{
-                ActorKind.Self=>0xFF7FEA8E,ActorKind.Party=>0xFFFFBB55,ActorKind.OtherPlayer=>0xFFE8A0DD,
-                ActorKind.FriendlyNpc=>0xFF76D4FF,_=>marker.Casting?0xFF447DFF:0xFF7777EF};
+            uint col=MapActorColor(marker);
             if(marker.Kind==ActorKind.Self)dl.AddTriangleFilled(p+new Vector2(0,-8),p+new Vector2(-7,6),p+new Vector2(7,6),col);
             else if(marker.Kind==ActorKind.Party)dl.AddRectFilled(p-new Vector2(5),p+new Vector2(5),col);
             else if(marker.Kind==ActorKind.OtherPlayer)
@@ -672,7 +683,7 @@ public sealed class Plugin : IDalamudPlugin
             if(marker.Id==selected && !replay)dl.AddCircle(p,10,0xFFFFFFFF,20,1.5f);
             if(showLabels)
             {
-                string label=DisplayActorName(marker)+(marker.Casting?$" 技能 {marker.Action}":"");
+                string label=DisplayActorName(marker)+(marker.Casting&&marker.Kind==ActorKind.Hostile?$" 技能 {marker.Action}":"");
                 var lp=p+new Vector2(8,-ImGui.GetFontSize()/2);var extent=ImGui.CalcTextSize(label);
                 dl.AddRectFilled(lp-new Vector2(2,1),lp+extent+new Vector2(2,1),0xDF101623,3);
                 dl.AddText(ImGui.GetFont(),ImGui.GetFontSize(),lp,0xFFFFFFFF,label);
@@ -680,7 +691,7 @@ public sealed class Plugin : IDalamudPlugin
         }
         dl.PopClipRect();
         dl.AddRect(pos,end,Palette.Packed(Palette.Border),8);
-        ImGui.TextWrapped(real?$"遊戲地圖：{currentMap.MapId}，原生地圖座標；非碰撞判定。":!showMapTexture?"示意圖：已關閉地圖背景。":mapProjection is null?mapNote:"示意圖：地圖紋理未載入、尺寸不符或座標不在圖內。");
+        ImGui.TextWrapped($"區域 {currentMap.Territory}｜Map {currentMap.MapId}｜{layerNote}");
         ImGui.TextWrapped($"畫布內 {shown} 個標記，已啟用篩選 {markers.Count(MapMarkerVisible)} 個；若標記在畫布外可縮放至已觀察角色。");
         ImGui.TextWrapped("綠三角＝自己、藍方形＝隊友、紅圓＝敵方、紫菱形＝附近玩家、金色空心圓＝友方／中立 NPC。");
     }
@@ -766,19 +777,21 @@ public sealed class Plugin : IDalamudPlugin
         ImGui.TextWrapped("本機觀察與自訂機制預覽");
         ImGui.EndGroup();
         Section("工作區");
-        (string title,string detail,int dest)[] shortcuts=[("模組","絕本分階段與自訂規則",1),("快速繪圖","新增讀條規則或手動畫布",2),("戰鬥記錄","本機觀察、篩選及匯出",3),("即時戰場","地圖、角色與回放",4),("資料庫","觀察技能、圖形範本與分享",5),("設定","主題配色與功能說明",6)];
-        int cols=ReadingLayout.CardColumns(ImGui.GetContentRegionAvail().X,ImGui.GetFontSize());
+        (string title,string detail,int dest)[] shortcuts=[
+            ("模組","依絕本與階段查看機制，管理自訂繪圖規則。",1),
+            ("快速繪圖","新增讀條觸發規則，或繪製並預覽自訂圖形。",2),
+            ("戰鬥記錄","查看本機戰鬥事件、搜尋篩選及匯出記錄。",3),
+            ("即時戰場","查看場地、角色與讀條，並回放微調繪圖。",4),
+            ("資料庫","查閱觀察技能、機制圖形範本及分享碼。",5),
+            ("設定","選擇主題配色、玻璃質感與閱讀顯示設定。",6)];
+        int cols=HomeCardLayout.Columns(ImGui.GetContentRegionAvail().X,ImGui.GetFontSize());
         if(ImGui.BeginTable("home-glass-cards",cols,ImGuiTableFlags.SizingStretchSame))
         {
             foreach(var entry in shortcuts)
             {
                 ImGui.TableNextColumn();ImGui.PushID(entry.dest);
-                var cardSize=new Vector2(ImGui.GetContentRegionAvail().X,ReadingLayout.CardHeight(ImGui.GetFontSize()));
-                ImGui.PushStyleColor(ImGuiCol.Button,Palette.Color(Palette.Raised,glass.ControlOpacity));
-                // Native button retains full-card mouse and keyboard navigation. Normal text size.
-                if(ImGui.Button($"{entry.title}\n{entry.detail}##glass-card",cardSize))
+                if(DrawWorkspaceCard(entry.title,entry.detail,entry.dest))
                 {if(entry.dest==6)OpenSettingsPage();else nav=entry.dest;}
-                ImGui.PopStyleColor();
                 ImGui.Spacing();ImGui.PopID();
             }
             ImGui.EndTable();
@@ -786,6 +799,56 @@ public sealed class Plugin : IDalamudPlugin
         Section("本機狀態");
         ImGui.TextWrapped($"自訂規則 {config.Rules.Count}　｜　戰鬥事件 {fight.Events.Count}　｜　錄製地圖 {mapRecording.Frames.Count} 幀");
     }
+    bool DrawWorkspaceCard(string title,string detail,int destination)
+    {
+        float font=ImGui.GetFontSize(),lineHeight=ImGui.GetTextLineHeightWithSpacing();
+        var initial=HomeCardLayout.Measure(ImGui.GetContentRegionAvail().X,font);
+        var lines=HomeCardLayout.Wrap(detail,initial.DetailWidth,text=>ImGui.CalcTextSize(text).X);
+        var layout=HomeCardLayout.Measure(initial.Width,font,lines.Count,lineHeight);
+        var cardSize=new Vector2(layout.Width,layout.Height);
+        // Hidden caption is only the native interaction ID; draw separate text at real font size.
+        // The whole card remains one native button for navigation, focus and click.
+        bool pressed=ImGui.Button("##glass-card",cardSize);
+        var a=ImGui.GetItemRectMin();var b=ImGui.GetItemRectMax();
+        var dl=ImGui.GetWindowDrawList();var p=Palette;
+        float inset=Math.Max(2,font*.16f);
+        var tileOrigin=layout.Stacked?a+new Vector2(Math.Max(0,(layout.Width-layout.Square)/2),0):a;
+        float tileSize=Math.Min(layout.Square,layout.Width);
+        var tileA=tileOrigin+new Vector2(inset);var tileB=tileOrigin+new Vector2(tileSize-inset,layout.Square-inset);
+        if(tileB.X>tileA.X&&tileB.Y>tileA.Y)
+        {
+            dl.PushClipRect(a,b,true);
+            try
+            {
+                dl.AddRectFilled(tileA,tileB,p.Packed(p.Selected),7);
+                dl.AddRect(tileA,tileB,p.Packed(p.Border),7,ImDrawFlags.RoundCornersAll,1);
+                float cx=(tileA.X+tileB.X)/2,cy=(tileA.Y+tileB.Y)/2;
+                WorkspaceCardIcons.Draw(dl,destination,new Vector2(cx,cy-font*.68f),Math.Min(font*2.8f,tileSize*.62f),p.Packed(p.Accent));
+                // The four Chinese character title fits the 6.6-em square. At extreme width,
+                // put it below the icon using native width-measured wrapping and retain font size.
+                var titleLines=HomeCardLayout.Wrap(title,Math.Max(1,tileSize-2*inset),text=>ImGui.CalcTextSize(text).X);
+                float ty=tileB.Y-inset-titleLines.Count*font;
+                foreach(var t in titleLines)
+                {
+                    var tw=ImGui.CalcTextSize(t).X;
+                    dl.AddText(ImGui.GetFont(),font,new Vector2(cx-tw/2,ty),p.Packed(p.Text),t);ty+=font;
+                }
+                var detailOrigin=layout.Stacked?new Vector2(a.X+layout.Padding,a.Y+layout.Square+layout.Gap+layout.Padding):
+                    new Vector2(a.X+layout.Square+layout.Gap+layout.Padding,a.Y+(layout.Height-lines.Count*lineHeight)/2);
+                foreach(var line in lines)
+                {
+                    dl.AddText(ImGui.GetFont(),font,detailOrigin,p.Packed(p.Text),line);detailOrigin.Y+=lineHeight;
+                }
+            }
+            finally{dl.PopClipRect();}
+        }
+        return pressed;
+    }
+    static uint MapActorColor(MapActor actor)=>actor.Dead?0xFF909090:actor.Kind switch
+    {
+        ActorKind.Self=>0xFF7FEA8E,ActorKind.Party=>0xFFFFBB55,ActorKind.OtherPlayer=>0xFFE8A0DD,
+        ActorKind.FriendlyNpc=>0xFF76D4FF,_=>actor.Casting?0xFF447DFF:0xFF7777EF
+    };
     void DrawActorPanel()
     {
         if(replay&&replayEdit&&replayDraft is not null&&mapRecording.At(replayIndex) is {} frame)DrawReplayEditor(frame);
@@ -796,7 +859,8 @@ public sealed class Plugin : IDalamudPlugin
         {
             if(!MapMarkerVisible(a))continue;
             ImGui.PushID(a.Id.ToString());
-            ImGui.TextWrapped(DisplayActorName(a));
+            ImGui.PushStyleColor(ImGuiCol.Text,MapActorColor(a));
+            ImGui.TextWrapped(DisplayActorName(a));ImGui.PopStyleColor();
             if(!replay&&a.Kind==ActorKind.Hostile&&ImGui.Button(selected==a.Id?"已選取":"選取角色"))selected=a.Id;
             if(a.Hp>=0)ImGui.ProgressBar(Math.Clamp(a.Hp/100,0,1),new Vector2(-1,ImGui.GetFrameHeight()),$"{a.Hp:F0}%");else ImGui.Text("HP 未知");
             if(a.Casting)ImGui.Text($"讀條技能 {a.Action}");

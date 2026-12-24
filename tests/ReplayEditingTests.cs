@@ -28,7 +28,10 @@ internal static class ReplayEditingTests
         check(copy is{Module:"回放編輯",Enabled:false}&&draft.Module=="自訂"&&frame.Rules.Count==0,"Separate disabled copy; original and replay unchanged");
         check(ReplayEditing.CopyForSave(draft,[copy!]) is null,"Duplicate saved draft prevented");
         var names=new Dictionary<ulong,string>{{7,"Character Name"}};
-        check(LiveActorLabels.Display(self,names,false)=="Character Name｜自己","Live player visible name");
+        check(LiveActorLabels.Display(self,names,false)=="Character Name","Live player visible name");
+        var nearby=self with{Kind=ActorKind.OtherPlayer,Alias="附近玩家 22"};
+        check(LiveActorLabels.Display(nearby,names,false)=="Character Name","Nearby name has no duplicate category suffix");
+        check(LiveActorLabels.Display(nearby,new Dictionary<ulong,string>(),false)==$"#{nearby.Id:X}","Missing live name falls back to unique short ID");
         check(LiveActorLabels.Display(self,names,true)=="自己","Replay never reads live name map");
         check(LiveActorLabels.Display(self with{Kind=ActorKind.Hostile},names,false)=="自己","NPC never gets player name");
         check(LiveActorLabels.Clean("   ") is null&&LiveActorLabels.Clean("a\nb")=="ab","Missing or control chars sanitized");

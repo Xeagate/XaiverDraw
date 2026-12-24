@@ -23,12 +23,27 @@ public static class MapNpcLabels
     }
 }
 public sealed record MapIdentity(uint Territory,uint MapId);
-public sealed record MapProjection(MapIdentity Identity,int SizeFactor,int OffsetX,int OffsetZ,string AssetId)
+public sealed record MapProjection(MapIdentity Identity,int SizeFactor,int OffsetX,int OffsetZ,string AssetId,uint DiscoveryFlag=0)
 {
     public bool Valid => Identity is {Territory:>0,MapId:>0} && SizeFactor is >=1 and <=1000 &&
         AssetId is {Length:>0 and <=24} && AssetId.Split('/') is [var a,var b] &&
         a.Length is >=2 and <=16 && a.All(char.IsAsciiLetterOrDigit) && b.Length==2 && b.All(char.IsAsciiDigit) && a!="default";
     public string? TexturePath => Valid?$"ui/map/{AssetId}/{AssetId.Replace("/","")}_m.tex":null;
+    // Use the exact current Map row, never a territory's guessed first/default sub-map.
+    public static MapProjection? Resolve(MapIdentity request,uint mapRowId,uint rowTerritory,int sizeFactor,int offsetX,int offsetZ,string asset,uint discoveryFlag)
+    {
+        if(request.MapId!=mapRowId||request.Territory!=rowTerritory)return null;
+        var projection=new MapProjection(request,sizeFactor,offsetX,offsetZ,asset,discoveryFlag);
+        return projection.Valid?projection:null;
+    }
+    public bool IsCalibrated(Vector2 mapDisplayAtZero,Vector2 mapDisplayAtProbe)
+    {
+        Vector2 Normalize(Vector2 map)=>(map-Vector2.One)*(SizeFactor/4096f);
+        static bool Finite(Vector2 p)=>float.IsFinite(p.X)&&float.IsFinite(p.Y);
+        var zero=Normalize(mapDisplayAtZero);var probe=Normalize(mapDisplayAtProbe);
+        return Valid&&Finite(zero)&&Finite(probe)&&Vector2.Distance(zero,WorldToUv(Vector2.Zero))<=.0001f&&
+            Vector2.Distance(probe,WorldToUv(new(100,-100)))<=.0001f;
+    }
     // API15 MapUtil display coordinate = 1 + 2048/sizeFactor + .02*(world + offset).
     // Display coordinate range across the logical 2048-pixel map is 4096/sizeFactor.
     public Vector2 WorldToUv(Vector2 world)

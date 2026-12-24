@@ -75,6 +75,14 @@ Check(rf.Draw(false,42,[timedRule],[c],Vector3.Zero,0,6).Count==0,"context clear
 Check(rf.Draw(true,42,[timedRule],[],Vector3.Zero,0,6).Count==0,"no stale timer after context");
 rf.Reset();rf.Draw(true,42,[timedRule],[c],Vector3.Zero,0,7);
 Check(rf.Draw(true,42,[],[c],Vector3.Zero,0,8).Count==0,"removed module/rule cancels pending timing");
+// Known publicly extracted Zadnor Map sheet row; no texture or user data bundled.
+var zadnor=MapProjection.Resolve(new(975,665),665,975,100,0,0,"n4b6/01",32766);
+Check(zadnor is {Valid:true,DiscoveryFlag:32766,TexturePath:"ui/map/n4b6/01/n4b601_m.tex"},"Zadnor exact map raw texture remains available despite discovery metadata");
+Check(zadnor!.IsCalibrated(new(21.48f,21.48f),new(23.48f,19.48f)),"Zadnor exact world-to-map origin and second-point calibration");
+Check(!zadnor.IsCalibrated(new(21.48f,21.48f),new(19.48f,23.48f))&&!zadnor.IsCalibrated(new(float.NaN,21.48f),new(23.48f,19.48f)),"Wrong orientation and nonfinite calibration rejected");
+Check(MapProjection.Resolve(new(975,665),672,975,200,-222,654,"n4b6/02",0)==null,"Never substitute another matching-territory sub-map");
+Check(MapProjection.Resolve(new(975,665),665,976,100,0,0,"n4b6/01",32766)==null,"Reject wrong territory map row");
+Check(MapProjection.Resolve(new(975,672),672,975,200,-222,654,"n4b6/02",0) is {Valid:true},"Exact current sub-map may independently load");
 var mapId=new MapIdentity(42,9);
 var proj=new MapProjection(mapId,200,100,-50,"f1t1/00");
 Check(proj.Valid && proj.TexturePath=="ui/map/f1t1/00/f1t100_m.tex","verified map asset naming and safe path");
@@ -158,16 +166,14 @@ foreach(var p in ThemePalette.All)
     Check(p.Color(p.Text).W==1&&p.Color(p.Window).W==1&&p.Packed(0x112233)==0xff332211,$"{p.Name} opaque text/surface and packed ABGR");
 }
 var navigation=new WorkspaceNavigation();
-Check(navigation.CurrentPage==WorkspaceNavigation.Home&&!navigation.SettingsOpen,"navigation starts home");
-navigation.VisitWorkspace(4);navigation.OpenSettings();
-Check(navigation.SettingsOpen&&navigation.CurrentPage==4,"settings keeps last workspace origin");
-navigation.OpenSettings();navigation.VisitWorkspace(0);
-Check(navigation.CurrentPage==4,"repeated opens do not overwrite return page");
-Check(navigation.Back()==4&&!navigation.SettingsOpen,"back restores previous workspace");
-navigation.VisitWorkspace(3);navigation.OpenSettings();
-Check(navigation.GoHome()==0&&navigation.CurrentPage==0&&!navigation.SettingsOpen,"settings home route");
+Check(navigation.CurrentPage==WorkspaceNavigation.Home,"navigation starts home");
+navigation.VisitWorkspace(4);navigation.VisitWorkspace(WorkspaceNavigation.Settings);
+Check(navigation.CurrentPage==WorkspaceNavigation.Settings,"settings is a peer native workspace tab");
+navigation.VisitWorkspace(0);Check(navigation.CurrentPage==0,"direct return to home tab");
+navigation.VisitWorkspace(WorkspaceNavigation.Settings);navigation.VisitWorkspace(3);
+Check(navigation.CurrentPage==3,"direct switch from settings to fight log");
 navigation.VisitWorkspace(99);navigation.VisitWorkspace(-1);
-Check(navigation.CurrentPage==0,"invalid navigation ignored");
+Check(navigation.CurrentPage==3,"invalid tabs ignored");
 Check(ReadingLayout.DefaultScale>=1 && ReadingLayout.Scale(.1f)==1 && ReadingLayout.Scale(2)==1.4f,"reading scale never shrinks global font");
 Check(ReadingLayout.Scale(float.NaN)==ReadingLayout.DefaultScale&&ReadingLayout.Scale(float.PositiveInfinity)==ReadingLayout.DefaultScale,"invalid reading scale fallback");
 Check(ReadingLayout.CardColumns(820,16)==2&&ReadingLayout.CardColumns(400,16)==1,"cards stack at narrow width");
@@ -237,4 +243,5 @@ CatalogEvidenceTests.Run(Check);
 BmrReferenceTests.Run(Check);
 SplatoonLayoutTests.Run(Check);
 ReplayEditingTests.Run(Check);
+HomeCardTests.Run(Check);
 Console.WriteLine($"{passed} PASS");

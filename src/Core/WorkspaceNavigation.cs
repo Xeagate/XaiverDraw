@@ -1,17 +1,14 @@
 namespace XaiverDraw.Core;
 
-/// <summary>In-place settings navigation. Return page is the last actually displayed workspace tab.</summary>
+/// <summary>Seven native workspace tabs; settings is a peer tab, never a distinct window or mode.</summary>
 public sealed class WorkspaceNavigation
 {
     public const int Home=0;
-    public const int LastWorkspace=5;
+    public const int Settings=6;
+    public const int LastWorkspace=Settings;
     public int CurrentPage { get; private set; } = Home;
-    public bool SettingsOpen { get; private set; }
     public void VisitWorkspace(int page)
     {
-        if(!SettingsOpen && page is >=Home and <=LastWorkspace)CurrentPage=page;
+        if(page is >=Home and <=LastWorkspace)CurrentPage=page;
     }
-    public void OpenSettings()=>SettingsOpen=true;
-    public int Back(){SettingsOpen=false;return CurrentPage;}
-    public int GoHome(){SettingsOpen=false;CurrentPage=Home;return Home;}
 }
