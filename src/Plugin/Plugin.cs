@@ -67,12 +67,20 @@ public sealed class Plugin : IDalamudPlugin
     FightEvent? lastLogEvent;
     string actorSearch="",fightSearch="",librarySearch="";
     CatalogEvidence? catalogEvidence;
+    readonly SplatoonReferenceUi splatoonReference = new();
     uint? catalogZone;
     string catalogSearch="",catalogMessage="";
     int catalogPage;
     CatalogEvidenceRow[] catalogFiltered=[];
     bool catalogFilterDirty=true;
     IReadOnlyList<MapActor> displayMarkers=[];
+    readonly Dictionary<ulong,string> livePlayerNames=[];
+    Rule? replayDraft;
+    Rule? cachedReplayDraft;
+    MapFrame? cachedReplayLast;
+    int cachedReplayIndex=-1;
+    IReadOnlyList<StyledSegment> cachedReplayPreview=[];
+    bool replayEdit, replayOriginal=true;
     IReadOnlyList<Cast> displayCasts=[];
 
     MapIdentity? mapIdentity, loadedIdentity;
@@ -130,7 +138,7 @@ public sealed class Plugin : IDalamudPlugin
         client.TerritoryChanged+=TerritoryChanged;
         client.MapIdChanged+=MapChanged;
     }
-    void TerritoryChanged(uint _) { preview=false;manualWorld=false;selected=0;frames.Reset();ultimateFrames.Reset();nativeCasts.Reset();mapIdentity=null;loadedIdentity=null;mapTexture=null;mapProjection=null; }
+    void TerritoryChanged(uint _) { livePlayerNames.Clear();actorSearch="";preview=false;manualWorld=false;selected=0;frames.Reset();ultimateFrames.Reset();nativeCasts.Reset();mapIdentity=null;loadedIdentity=null;mapTexture=null;mapProjection=null; }
     void MapChanged(uint _) => TerritoryChanged(0);
     void Open() { if (!disposed) window=true; }
     void OpenSettingsPage(){if(disposed)return;window=true;nav=-1;toRules=false;navigation.OpenSettings();}
@@ -141,6 +149,7 @@ public sealed class Plugin : IDalamudPlugin
     void Draw()
     {
         if(disposed) return;
+        livePlayerNames.Clear();
         var local=objects.LocalPlayer;
         bool mapActive=client.IsLoggedIn && !client.IsPvP && local is not null &&
             !condition[ConditionFlag.BetweenAreas] && !condition[ConditionFlag.BetweenAreas51] &&
@@ -152,14 +161,14 @@ public sealed class Plugin : IDalamudPlugin
         var mapIds=new HashSet<ulong>();
         if(mapActive && window)
         {
-            markers.Add(Marker(local!,ActorKind.Self,PlayerAlias(local!,true,0)));mapIds.Add(local!.GameObjectId);
+            ReadLivePlayerName(local!);markers.Add(Marker(local!,ActorKind.Self,PlayerAlias(local!,true,0)));mapIds.Add(local!.GameObjectId);
             observed.Add((local!,PlayerAlias(local!,true,0),ActorKind.Self));
             int slot=0;
             foreach(var member in party.Take(8))
             {
                 slot++;
                 if(member.GameObject is {} obj && obj.GameObjectId!=local!.GameObjectId&&!mapIds.Contains(obj.GameObjectId))
-                {string alias=PlayerAlias(obj,false,slot);markers.Add(Marker(obj,ActorKind.Party,alias));mapIds.Add(obj.GameObjectId);observed.Add((obj,alias,ActorKind.Party));}
+                {ReadLivePlayerName(obj);string alias=PlayerAlias(obj,false,slot);markers.Add(Marker(obj,ActorKind.Party,alias));mapIds.Add(obj.GameObjectId);observed.Add((obj,alias,ActorKind.Party));}
             }
         }
         // Independent map-only enumeration; no changes to the actual hostile cast rule scanner.
@@ -173,7 +182,7 @@ public sealed class Plugin : IDalamudPlugin
                 if(obj is IBattleNpc npc && (npc.StatusFlags&StatusFlags.Hostile)!=0)
                     marker=Marker(npc,ActorKind.Hostile,MapNpcAlias(npc,ActorKind.Hostile));
                 else if(obj is IPlayerCharacter && obj.IsTargetable)
-                    marker=Marker(obj,ActorKind.OtherPlayer,$"附近玩家 {++nearbyPlayer}");
+                    {ReadLivePlayerName(obj);marker=Marker(obj,ActorKind.OtherPlayer,$"附近玩家 {++nearbyPlayer}");}
                 else if(obj.IsTargetable && (obj.ObjectKind==ObjectKind.EventNpc ||
                     obj is IBattleNpc { BattleNpcKind: BattleNpcSubKind.Combatant or BattleNpcSubKind.NpcPartyMember }))
                     marker=Marker(obj,ActorKind.FriendlyNpc,MapNpcAlias(obj,ActorKind.FriendlyNpc));
@@ -273,7 +282,7 @@ public sealed class Plugin : IDalamudPlugin
         if(window) DrawSettings(mapActive,center,actors,visibleMarkers,currentMap,ruleLines,manualLines,draftLines);
         if(!window) {preview=false;manualWorld=false;}
         if(!active) manualWorld=false;
-        if(!window) {record=false;mapCapture=false;fightEnabled=false;}
+        if(!window) {record=false;mapCapture=false;fightEnabled=false;livePlayerNames.Clear();actorSearch="";}
         if(!active) return;
         WorldLines(ruleLines);
         if(window && manualWorld) WorldLines(manualLines);
@@ -379,6 +388,12 @@ public sealed class Plugin : IDalamudPlugin
         }catch(Exception){return [];}
     }
 
+    void ReadLivePlayerName(IGameObject actor)
+    {
+        if(replay||actor is not IPlayerCharacter)return;
+        try{if(LiveActorLabels.Clean(actor.Name.TextValue) is {} name)livePlayerNames[actor.GameObjectId]=name;}catch(Exception){}
+    }
+    string DisplayActorName(MapActor actor)=>LiveActorLabels.Display(actor,livePlayerNames,replay);
     static string PlayerAlias(IGameObject actor,bool self,int slot)
     {
         string role="職業未知";
@@ -542,11 +557,11 @@ public sealed class Plugin : IDalamudPlugin
         Section("即時地圖","本機觀察與回放");
         ImGui.TextWrapped("僅顯示已載入的角色與地圖，不推測未來機制。");
         ImGui.Checkbox("記錄戰場（僅記憶體）",ref mapCapture);FlowNext();
-        if(ImGui.Button("清除錄製")){mapRecording.Clear();replay=false;replayIndex=0;}
+        if(ImGui.Button("清除錄製")){mapRecording.Clear();replay=false;replayIndex=0;replayDraft=null;replayEdit=false;cachedReplayLast=null;cachedReplayDraft=null;cachedReplayPreview=[];actorSearch="";}
         FlowNext();ImGui.Text($"{mapRecording.Frames.Count}/{MapRecording.Capacity} 幀");
         if(mapRecording.Frames.Count>0)
         {
-            if(ImGui.Checkbox("回放模式（僅地圖）",ref replay)){replayIndex=mapRecording.Frames.Count-1;mapCapture=false;mapIdentity=null;}
+            if(ImGui.Checkbox("回放模式（地圖與草稿）",ref replay)){replayIndex=mapRecording.Frames.Count-1;mapCapture=false;mapIdentity=null;actorSearch="";livePlayerNames.Clear();}
             if(replay)
             {
                 mapCapture=false;
@@ -558,7 +573,24 @@ public sealed class Plugin : IDalamudPlugin
                     actors=frame.Casts.ToList();
                     center=frame.Actors.FirstOrDefault(a=>a.Kind==ActorKind.Self)?.Position??Vector3.Zero;
                     ImGui.Text($"回放：區域 {currentMap.Territory}／地圖 {currentMap.MapId}　{frame.Seconds-mapRecording.Frames[0].Seconds:F1} 秒");
-                    foreach(var cast in frame.Casts.Take(8))ImGui.Text($"觀察讀條 {cast.Action}　NPC {cast.ObjectId:X}　{Math.Max(0,cast.Total-cast.Current):F1} 秒");
+                    foreach(var cast in frame.Casts.Where(c=>c.Enemy&&c.Casting&&c.NativeAction&&c.Action>0&&c.Territory==currentMap.Territory))
+                    {
+                        ImGui.PushID(cast.ObjectId.ToString());
+                        ImGui.Text($"觀察讀條 {cast.Action}　NPC {cast.ObjectId:X}　{Math.Max(0,cast.Total-cast.Current):F1} 秒");
+                        if(ImGui.Button("從讀條建立編輯草稿"))
+                        {
+                            var original=config.Rules.Concat(ultimate.Fights.SelectMany(f=>f.Rules))
+                                .FirstOrDefault(r=>r.Territory==cast.Territory&&r.Action==cast.Action);
+                            replayDraft=original??new Rule(cast.Territory,cast.Action,Shape.Circle,Label:$"技能 {cast.Action}");
+                            replayEdit=true;
+                        }
+                        ImGui.PopID();
+                    }
+                    if(replayDraft is not null)
+                    {
+                        ImGui.Checkbox("編輯回放草稿",ref replayEdit);
+                        if(replayEdit){if(!replayOriginal)rules=[];draft=ReplayDraftLines();}
+                    }
                 }
             }
         }
@@ -635,7 +667,7 @@ public sealed class Plugin : IDalamudPlugin
             if(marker.Id==selected && !replay)dl.AddCircle(p,10,0xFFFFFFFF,20,1.5f);
             if(showLabels)
             {
-                string label=marker.Alias+(marker.Casting?$" 技能 {marker.Action}":"");
+                string label=DisplayActorName(marker)+(marker.Casting?$" 技能 {marker.Action}":"");
                 var lp=p+new Vector2(8,-ImGui.GetFontSize()/2);var extent=ImGui.CalcTextSize(label);
                 dl.AddRectFilled(lp-new Vector2(2,1),lp+extent+new Vector2(2,1),0xDF101623,3);
                 dl.AddText(ImGui.GetFont(),ImGui.GetFontSize(),lp,0xFFFFFFFF,label);
@@ -646,6 +678,51 @@ public sealed class Plugin : IDalamudPlugin
         ImGui.TextWrapped(real?$"遊戲地圖：{currentMap.MapId}，原生地圖座標；非碰撞判定。":!showMapTexture?"示意圖：已關閉地圖背景。":mapProjection is null?mapNote:"示意圖：地圖紋理未載入、尺寸不符或座標不在圖內。");
         ImGui.TextWrapped($"畫布內 {shown} 個標記，已啟用篩選 {markers.Count(MapMarkerVisible)} 個；若標記在畫布外可縮放至已觀察角色。");
         ImGui.TextWrapped("綠三角＝自己、藍方形＝隊友、紅圓＝敵方、紫菱形＝附近玩家、金色空心圓＝友方／中立 NPC。");
+    }
+    IReadOnlyList<StyledSegment> ReplayDraftLines()
+    {
+        if(replayDraft is null||mapRecording.Frames.Count==0)return [];
+        var last=mapRecording.Frames[^1];
+        if(cachedReplayDraft!=replayDraft||cachedReplayIndex!=replayIndex||!ReferenceEquals(cachedReplayLast,last))
+        {
+            cachedReplayDraft=replayDraft;cachedReplayIndex=replayIndex;cachedReplayLast=last;
+            cachedReplayPreview=ReplayEditing.Preview(mapRecording.Frames,replayIndex,replayDraft);
+        }
+        return cachedReplayPreview;
+    }
+    void DrawReplayEditor(MapFrame frame)
+    {
+        var r=replayDraft!;
+        Section("回放微調（只改草稿）");
+        ImGui.TextWrapped($"區域 {r.Territory}／技能 {r.Action}；使用錄製讀條重算，沒有觀察就不顯示。原始輪廓及範本不變。");
+        ImGui.Checkbox("同時顯示原始錄製輪廓",ref replayOriginal);
+        int sh=(int)r.Shape;FieldLabel("形狀");if(ImGui.Combo("##replay-shape",ref sh,Shapes,Shapes.Length))r=r with{Shape=(Shape)sh};
+        float Edit(string name,float value){FieldLabel(name);ImGui.InputFloat("##"+name,ref value);return value;}
+        string title=r.Label;FieldLabel("草稿名稱");if(ImGui.InputText("##replay-label",ref title,128))r=r with{Label=CleanLabel(title)};
+        if(sh is 0 or 1 or 2 or 5 or 7)r=r with{Radius=Edit("外半徑",r.Radius)};
+        if(sh==1)r=r with{Inner=Edit("內半徑",r.Inner)};
+        if(sh==2)r=r with{Angle=Edit("扇形角度",r.Angle)};
+        if(sh is 3 or 6)r=r with{Width=Edit("寬度",r.Width)};
+        if(sh is 3 or 4 or 6 or 7)r=r with{Length=Edit("向前長度",r.Length)};
+        int anchor=(int)r.Anchor;FieldLabel("定位");if(ImGui.Combo("##replay-anchor",ref anchor,Anchors,Anchors.Length))r=r with{Anchor=(Anchor)anchor,FixedX=0,FixedY=0,FixedZ=0,Heading=0,Delay=0,Duration=0};
+        if(r.Anchor==Anchor.Fixed)
+        {
+            if(ImGui.Button("以此幀施法者位置起算")&&frame.Casts.FirstOrDefault(c=>c.Action==r.Action&&c.Territory==r.Territory) is {} cast)
+                r=r with{FixedX=cast.Center.X,FixedY=cast.Center.Y,FixedZ=cast.Center.Z};
+            r=r with{FixedX=Edit("固定 X",r.FixedX),FixedY=Edit("固定 Y",r.FixedY),FixedZ=Edit("固定 Z",r.FixedZ)};
+        }
+        if(r.Anchor is not (Anchor.NativeSelfCast or Anchor.NativeObservedTarget))
+            r=r with{Heading=Edit("方向偏移（度）",r.Heading),Delay=Edit("首次觀察延遲（秒）",r.Delay),Duration=Edit("持續（0＝讀條中）",r.Duration)};
+        else ImGui.TextWrapped("原生定位須保留零偏移／延遲／持續時間。");
+        var tint=ImGui.ColorConvertU32ToFloat4(r.Color);if(ImGui.ColorEdit4("草稿顏色",ref tint))r=r with{Color=ImGui.ColorConvertFloat4ToU32(tint)};
+        replayDraft=r;
+        if(!r.Valid)ColoredWrap(Palette.Color(Palette.Warning),"草稿條件或幾何無效，無預覽。");
+        if(ImGui.Button("另存成停用自訂規則"))
+        {
+            if(ReplayEditing.CopyForSave(r,config.Rules) is {} copy){config.Rules.Add(copy);Save();message="已另存至「回放編輯」，預設停用；原始範本未改。";}
+            else message="草稿無效、重複或規則數已達上限。";
+        }
+        FlowNext();if(ImGui.Button("結束微調"))replayEdit=false;
     }
     bool MapMarkerVisible(MapActor marker)=>MapRecording.Visible(marker,showParty,showHostile,showNearbyPlayers,showFriendlyNpc,showDead);
     void MatchChildReadingScale()
@@ -679,34 +756,42 @@ public sealed class Plugin : IDalamudPlugin
             ImGui.Image(wrap.Handle,new Vector2(64,64));FlowNext(22);
         }
         ImGui.BeginGroup();
-        ImGui.TextWrapped("v0.1.11.0｜機制視覺化工作台");
+        ImGui.TextWrapped($"v{typeof(Plugin).Assembly.GetName().Version}｜機制視覺化工作台");
         ImGui.TextWrapped($"主題：{Palette.Name}");
         ImGui.TextWrapped("本機觀察與自訂機制預覽");
         ImGui.EndGroup();
         Section("工作區");
         (string title,string detail,int dest)[] shortcuts=[("模組","絕本分階段與自訂規則",1),("快速繪圖","新增讀條規則或手動畫布",2),("戰鬥記錄","本機觀察、篩選及匯出",3),("即時戰場","地圖、角色與回放",4),("資料庫","觀察技能、圖形範本與分享",5),("設定","主題配色與功能說明",6)];
-        foreach(var entry in shortcuts)
+        int cols=ReadingLayout.CardColumns(ImGui.GetContentRegionAvail().X,ImGui.GetFontSize());
+        if(ImGui.BeginTable("home-glass-cards",cols,ImGuiTableFlags.SizingStretchSame))
         {
-            ImGui.PushID(entry.dest);
-            if(ImGui.Button(entry.title,new Vector2(Math.Min(10*ImGui.GetFontSize(),ImGui.GetContentRegionAvail().X),0)))
-            {if(entry.dest==6)OpenSettingsPage();else nav=entry.dest;}
-            FlowNext(18);ImGui.TextWrapped(entry.detail);
-            ImGui.Spacing();
-            ImGui.PopID();
+            foreach(var entry in shortcuts)
+            {
+                ImGui.TableNextColumn();ImGui.PushID(entry.dest);
+                var cardSize=new Vector2(ImGui.GetContentRegionAvail().X,ReadingLayout.CardHeight(ImGui.GetFontSize()));
+                ImGui.PushStyleColor(ImGuiCol.Button,Palette.Color(Palette.Raised,glass.ControlOpacity));
+                // Native button retains full-card mouse and keyboard navigation. Normal text size.
+                if(ImGui.Button($"{entry.title}\n{entry.detail}##glass-card",cardSize))
+                {if(entry.dest==6)OpenSettingsPage();else nav=entry.dest;}
+                ImGui.PopStyleColor();
+                ImGui.Spacing();ImGui.PopID();
+            }
+            ImGui.EndTable();
         }
         Section("本機狀態");
         ImGui.TextWrapped($"自訂規則 {config.Rules.Count}　｜　戰鬥事件 {fight.Events.Count}　｜　錄製地圖 {mapRecording.Frames.Count} 幀");
     }
     void DrawActorPanel()
     {
+        if(replay&&replayEdit&&replayDraft is not null&&mapRecording.At(replayIndex) is {} frame)DrawReplayEditor(frame);
         Section(replay?"回放角色（唯讀）":"即時角色");
         FieldLabel("搜尋角色／ID");ImGui.InputText("##搜尋角色／ID",ref actorSearch,128);
         if(!replay&&ImGui.Button("回到自己"))selected=0;
-        foreach(var a in displayMarkers.Where(a=>MatchesText($"{a.Alias} {a.Action}",actorSearch)))
+        foreach(var a in displayMarkers.Where(a=>MatchesText($"{DisplayActorName(a)} {a.Action} {a.Id:X}",actorSearch)))
         {
             if(!MapMarkerVisible(a))continue;
             ImGui.PushID(a.Id.ToString());
-            ImGui.TextWrapped(a.Alias);
+            ImGui.TextWrapped(DisplayActorName(a));
             if(!replay&&a.Kind==ActorKind.Hostile&&ImGui.Button(selected==a.Id?"已選取":"選取角色"))selected=a.Id;
             if(a.Hp>=0)ImGui.ProgressBar(Math.Clamp(a.Hp/100,0,1),new Vector2(-1,ImGui.GetFrameHeight()),$"{a.Hp:F0}%");else ImGui.Text("HP 未知");
             if(a.Casting)ImGui.Text($"讀條技能 {a.Action}");
@@ -720,7 +805,7 @@ public sealed class Plugin : IDalamudPlugin
     void DrawFightLog()
     {
         Section("戰鬥記錄","篩選與本機匯出");
-        ImGui.TextWrapped("本機觀察，非伺服器封包、命中、傷害或機制判定。角色姓名與帳號不讀取。");
+        ImGui.TextWrapped("本機觀察，非伺服器封包、命中、傷害或機制判定。戰鬥紀錄及回放不保存角色姓名與帳號；即時地圖名稱僅供當前畫面顯示。");
         ImGui.Checkbox("啟用記錄",ref fightEnabled);FlowNext();ImGui.Checkbox("僅副本",ref dutyOnly);FlowNext();ImGui.Checkbox("暫停",ref fightPaused);
         ImGui.Checkbox("自動捲動",ref autoScroll);FlowNext();if(ImGui.Button("跳到最新")){jumpLatest=true;pullFilter=-1;}
         FlowNext();if(ImGui.Button("清空戰鬥記錄"))ImGui.OpenPopup("清空記錄?");
@@ -1093,9 +1178,30 @@ public sealed class Plugin : IDalamudPlugin
             ImGui.PushTextWrapPos();ImGui.TextUnformatted(row.Name);ImGui.PopTextWrapPos();ImGui.Separator();
         }
     }
+    Rule? SplatoonReplayCopy(uint sourceTerritory,uint[] ids,Rule sketch)
+    {
+        if(!replay||replayDraft is not {} draft)return null;
+        return ReplayEditing.CopyGeometry(draft,sourceTerritory,ids,sketch);
+    }
+    bool CanApplySplatoonReplay(uint sourceTerritory,uint[] ids,Rule sketch)
+        =>SplatoonReplayCopy(sourceTerritory,ids,sketch)!=null;
+    void ApplySplatoonReplay(uint sourceTerritory,uint[] ids,Rule sketch)
+    {
+        if(SplatoonReplayCopy(sourceTerritory,ids,sketch) is {} copy)
+        {
+            replayDraft=copy;replayEdit=true;nav=4;
+            message="已套用經相同區域與讀條 ID 核對的幾何尺寸；原始觸發、位置和設定未轉換。";
+        }
+    }
     void DrawLibrary()
     {
         DrawCatalogEvidence();
+        splatoonReference.Draw(sketch =>
+        {
+            quickManual=true;ActivateDraft(true);editManual=-1;Load(sketch);dx=dz=heading=0;
+            preview=false;manualWorld=false;toRules=true;
+            message="只複製幾何尺寸，原始位置和觸發條件未轉換；請手動校對及另存。";
+        },CanApplySplatoonReplay,ApplySplatoonReplay);
         Section("圖形範本和分享");
         ImGui.TextWrapped("幾何範本不提供未核實的副本技能 ID。");
         foreach(var template in ModuleLibrary.Templates)

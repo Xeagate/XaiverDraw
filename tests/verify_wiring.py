@@ -53,9 +53,13 @@ assert "chr->GetCastInfo()" in s and "chr->CastRotation" in s and "native->Targe
 assert "native->TargetLocation" not in s and "nativeCasts.Invalidate(snapshot)" in s
 assert "nativeActions.Contains(snapshot.Action)" in s and "nativeCasts.BeginFrame(needsNative" in s
 assert "member.Name" not in s and "ContentId" not in s and s.count("obj.Name.TextValue")==1
+assert s.count("actor.Name.TextValue")==1 and "LiveActorLabels.Display(actor,livePlayerNames,replay)" in s
+assert "livePlayerNames.Clear()" in s
+assert "visibleMarkers,actors,ruleLines" in s and "ReplayEditing.Preview(mapRecording.Frames,replayIndex,replayDraft)" in s
+assert "ReplayEditing.CopyForSave(r,config.Rules)" in s
 assert "MapNpcAlias(npc,ActorKind.Hostile)" in s and "if(obj is IPlayerCharacter)return MapNpcLabels.Get" in s
 home=s.split("void DrawHome()",1)[1].split("void DrawActorPanel()",1)[0]
-assert "BeginChild(" not in home and "MatchChildReadingScale" not in home and "TextWrapped(entry.detail)" in home
+assert "BeginChild(" not in home and "MatchChildReadingScale" not in home and "entry.detail" in home and "home-glass-cards" in home and "cardSize" in home
 print('PASS actual entry-point wiring, module gates, observed map/fight source and anonymized local export boundary')
 assert 'static unsafe UcobEventSample? ReadUcobEvent' in s
 body=s.split('static unsafe UcobEventSample? ReadUcobEvent',1)[1].split('static string PlayerAlias',1)[0]
@@ -85,3 +89,11 @@ assert 'UcobObjectives.Catalog.Any(h=>h.Oid==oid)' in s and 'eventOids.Contains(
 assert '中立實體輪廓｜2 項（不是安全區或危害）' in s
 assert '不表示安全、危險、目前可淨化或分配給任何隊友' in s
 print('PASS UCoB neutral category public/typed boundary and no safety claim')
+from pathlib import Path
+ui=Path('src/Plugin/SplatoonReferenceUi.cs').read_text(encoding='utf-8')
+assert 'ImGui.Button("唯讀載入本機 Splatoon")' in ui and 'FileMode.Open,FileAccess.Read,FileShare.Read' in ui
+assert '"XIVLauncher","pluginConfigs","Splatoon","DefaultConfig.json"' in ui
+assert all(x not in ui for x in ['File.Write','File.Delete','HttpClient','Process.Start','Assembly.Load','GetClipboardText'])
+assert 'canApplyReplay(layout.Territory,item.e.ObservedCastIds,sketch)' in ui
+assert 'ReplayEditing.CopyGeometry(draft,sourceTerritory,ids,sketch)' in s and 'applyReplay(layout.Territory,item.e.ObservedCastIds,sketch)' in ui
+print('PASS local-only Splatoon data and same-zone/action replay geometry gates')
