@@ -3,7 +3,7 @@ using System.Numerics;
 namespace XaiverDraw.Core;
 
 public enum ActorKind { Self, Party, Hostile }
-public sealed record MapActor(ulong Id,ActorKind Kind,Vector3 Position,float Facing,bool Dead,bool Casting,uint Action=0)
+public sealed record MapActor(ulong Id,ActorKind Kind,Vector3 Position,float Facing,bool Dead,bool Casting,uint Action=0,string Alias="",float Hp=-1)
 {
     public bool Valid => Id!=0 && Enum.IsDefined(Kind) && DrawEngine.IsFinite(Position) && float.IsFinite(Facing);
 }

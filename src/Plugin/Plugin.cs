@@ -17,6 +17,8 @@ public sealed class Config : IPluginConfiguration
 {
     public int Version { get; set; } = 2;
     public List<ModuleKey> DisabledModules { get; set; }=[];
+    public List<uint> EnabledUltimateDuties {get;set;}=[];
+    public List<string> EnabledUltimateRules {get;set;}=[];
     public bool Enabled { get; set; }
     public List<Rule> Rules { get; set; } = [];
     public List<ManualShape> Manual { get; set; } = [];
@@ -36,6 +38,16 @@ public sealed class Plugin : IDalamudPlugin
     readonly IPartyList party;
     readonly MapView mapView=new();
     readonly MapRecording mapRecording=new();
+    readonly FightRecorder fight=new();
+    readonly Dictionary<uint,string> enemyAliases=[];
+    ISharedImmediateTexture? homeIcon;
+    bool fightEnabled,fightPaused,dutyOnly=true,autoScroll=true,jumpLatest;
+    int pullFilter=-1,kindFilter=-1,nav=-1,libraryZone=-1;
+    FightEvent? lastLogEvent;
+    string actorSearch="",fightSearch="",librarySearch="";
+    IReadOnlyList<MapActor> displayMarkers=[];
+    IReadOnlyList<Cast> displayCasts=[];
+
     MapIdentity? mapIdentity, loadedIdentity;
     MapProjection? mapProjection;
     ISharedImmediateTexture? mapTexture;
@@ -45,6 +57,8 @@ public sealed class Plugin : IDalamudPlugin
 
     readonly ObservationBuffer observation=new();
     readonly RuleFrames frames=new();
+    readonly RuleFrames ultimateFrames=new();
+    readonly UltimateCatalog ultimate=UltimateCatalog.Load();
     readonly System.Diagnostics.Stopwatch elapsed=System.Diagnostics.Stopwatch.StartNew();
     bool window, preview, manualWorld, record, disposed, toRules, manualDraftActive, quickManual;
     string moduleName="自訂",shareText="";
@@ -65,8 +79,11 @@ public sealed class Plugin : IDalamudPlugin
     {
         this.pi=pi; this.client=client; this.objects=objects; this.gui=gui; this.commands=commands; this.condition=condition;this.data=data;this.textures=textures;this.party=party;
         config=pi.GetPluginConfig() as Config ?? new();
+        homeIcon=textures.GetFromManifestResource(typeof(Plugin).Assembly,"XaiverDraw.Icon.png");
         var oldVersion=config.Version;
         config.Version=2;
+        config.EnabledUltimateDuties=(config.EnabledUltimateDuties??[]).Where(id=>ultimate.Fights.Any(f=>f.Territory==id)).Distinct().ToList();
+        config.EnabledUltimateRules=(config.EnabledUltimateRules??[]).Where(key=>ultimate.Fights.SelectMany(f=>f.Rules).Any(r=>UltimateCatalog.Key(r)==key)).Distinct().ToList();
         config.DisabledModules=(config.DisabledModules??[]).Where(k=>k is not null && k.Territory>0 && k.Name is {Length:>0 and <=48}).Distinct().Take(256).ToList();
         config.Rules=(config.Rules ?? []).Where(r=>r is not null).Select(r=>oldVersion<2?r with{Module="自訂",Label=r.Label??"",Color=RuleColor}:r).Where(r=>r.Valid).Take(DrawEngine.MaxRules).Distinct().ToList();
         config.Manual=(config.Manual ?? []).Where(s=>s is not null && s.Valid).Select(s=>oldVersion<2?s with{Geometry=s.Geometry with{Color=ManualColor}}:s).Take(Arena.MaxManual).ToList();
@@ -78,7 +95,7 @@ public sealed class Plugin : IDalamudPlugin
         client.TerritoryChanged+=TerritoryChanged;
         client.MapIdChanged+=MapChanged;
     }
-    void TerritoryChanged(uint _) { preview=false;manualWorld=false;selected=0;frames.Reset();mapIdentity=null;loadedIdentity=null;mapTexture=null;mapProjection=null; }
+    void TerritoryChanged(uint _) { preview=false;manualWorld=false;selected=0;frames.Reset();ultimateFrames.Reset();mapIdentity=null;loadedIdentity=null;mapTexture=null;mapProjection=null; }
     void MapChanged(uint _) => TerritoryChanged(0);
     void Open() { if (!disposed) window=true; }
     static string CleanLabel(string? s) => string.IsNullOrWhiteSpace(s)?"未命名":s.Trim()[..Math.Min(48,s.Trim().Length)];
@@ -94,24 +111,30 @@ public sealed class Plugin : IDalamudPlugin
         bool active=mapActive && !local!.IsDead;
         var actors=new List<Cast>();
         var markers=new List<MapActor>();
+        var observed=new List<(IGameObject Obj,string Alias,ActorKind Kind)>();
         if(mapActive && window)
         {
-            markers.Add(new(local!.GameObjectId,ActorKind.Self,local.Position,local.Rotation,local.IsDead,false));
+            markers.Add(Marker(local!,ActorKind.Self,PlayerAlias(local!,true,0)));
+            observed.Add((local!,PlayerAlias(local!,true,0),ActorKind.Self));
+            int slot=0;
             foreach(var member in party.Take(8))
-                if(member.GameObject is {} obj && obj.GameObjectId!=local.GameObjectId)
-                    markers.Add(new(obj.GameObjectId,ActorKind.Party,obj.Position,obj.Rotation,obj.IsDead,false));
+            {
+                slot++;
+                if(member.GameObject is {} obj && obj.GameObjectId!=local!.GameObjectId)
+                {string alias=PlayerAlias(obj,false,slot);markers.Add(Marker(obj,ActorKind.Party,alias));observed.Add((obj,alias,ActorKind.Party));}
+            }
         }
         var idle=new List<Cast>();
         if(mapActive && (window || config.Enabled)) foreach(var obj in objects)
         {
             if(obj is not IBattleNpc npc || (npc.StatusFlags & StatusFlags.Hostile) == 0) continue;
-            if(window && markers.Count<MapRecording.MaxActors)markers.Add(new(npc.GameObjectId,ActorKind.Hostile,npc.Position,npc.Rotation,npc.IsDead,npc.IsCasting,npc.CastActionId));
+            if(window && markers.Count<MapRecording.MaxActors){string alias=EnemyAlias(npc);markers.Add(Marker(npc,ActorKind.Hostile,alias));observed.Add((npc,alias,ActorKind.Hostile));}
             if(npc.IsDead || !active)continue;
             var list=npc.IsCasting?actors:idle;
             if(list.Count>=DrawEngine.MaxActors) continue;
             var target=npc.IsCasting && npc.CastTargetObjectId!=0?objects.SearchById(npc.CastTargetObjectId):null;
             list.Add(new(client.TerritoryType,npc.CastActionId,npc.GameObjectId,true,npc.IsCasting,
-                npc.CastActionType==(byte)FFXIVClientStructs.FFXIV.Client.Game.ActionType.Action,npc.Position,npc.Rotation,npc.CurrentCastTime,npc.TotalCastTime,target?.Position,target?.Rotation));
+                npc.CastActionType==(byte)FFXIVClientStructs.FFXIV.Client.Game.ActionType.Action,npc.Position,npc.Rotation,npc.CurrentCastTime,npc.TotalCastTime,target?.Position,target?.Rotation,target?.GameObjectId??0));
             if(actors.Count>=DrawEngine.MaxActors && (!window || markers.Count>=MapRecording.MaxActors)) break;
         }
         actors.AddRange(idle.Take(DrawEngine.MaxActors-actors.Count));
@@ -123,20 +146,66 @@ public sealed class Plugin : IDalamudPlugin
         var manualCenter=anchor?.Center??center;
         var manualFacing=anchor?.Facing??facing;
         var enabledRules=config.Rules.Where(r=>!config.DisabledModules.Contains(new(r.Territory,r.Module)));
-        var ruleLines=frames.Draw(active && config.Enabled,client.TerritoryType,enabledRules,actors,center,facing,elapsed.Elapsed.TotalSeconds);
+        var customLines=frames.Draw(active && config.Enabled,client.TerritoryType,enabledRules,actors,center,facing,elapsed.Elapsed.TotalSeconds);
+        var builtinRules=ultimate.Active(client.TerritoryType,config.Enabled,config.EnabledUltimateDuties,config.EnabledUltimateRules);
+        var builtinLines=ultimateFrames.Draw(active && config.Enabled,client.TerritoryType,builtinRules,actors,center,facing,elapsed.Elapsed.TotalSeconds);
+        var ruleLines=customLines.Concat(builtinLines).Take(DrawEngine.MaxSegments).ToArray();
         var manualLines=ManualLines(config.Manual,manualCenter,manualFacing);
         var draftLines=preview?ManualLines([manualDraftActive?ManualDraft():manualDraft],manualCenter,manualFacing):[];
         var currentMap=new MapIdentity(client.TerritoryType,client.MapId);
         var visibleMarkers=MapRecording.Normalize(markers);
+        var seen=(fightEnabled && !fightPaused && mapActive && window)?Observe(observed):[];
+        fight.Update(mapActive && window && fightEnabled,fightPaused,dutyOnly,condition[ConditionFlag.BoundByDuty]||condition[ConditionFlag.BoundByDuty56]||condition[ConditionFlag.BoundByDuty95],condition[ConditionFlag.InCombat],currentMap,elapsed.Elapsed.TotalSeconds,seen);
         mapRecording.Capture(mapActive && window && mapCapture && !replay,currentMap,elapsed.Elapsed.TotalSeconds,visibleMarkers,actors,ruleLines);
         if(window) DrawSettings(mapActive,center,actors,visibleMarkers,currentMap,ruleLines,manualLines,draftLines);
         if(!window) {preview=false;manualWorld=false;}
         if(!active) manualWorld=false;
-        if(!window) {record=false;mapCapture=false;}
+        if(!window) {record=false;mapCapture=false;fightEnabled=false;}
         if(!active) return;
         WorldLines(ruleLines);
         if(window && manualWorld) WorldLines(manualLines);
         if(window && preview) WorldLines(draftLines);
+    }
+    static string PlayerAlias(IGameObject actor,bool self,int slot)
+    {
+        string role="職業未知";
+        if(actor is ICharacter ch)
+        {
+            role=$"職業 {ch.ClassJob.RowId}";
+            try{var abbr=ch.ClassJob.Value.Abbreviation.ExtractText();if(!string.IsNullOrWhiteSpace(abbr))role=abbr;}catch(Exception){}
+        }
+        return self?$"自己（{role}）":$"隊友 {slot}（{role}）";
+    }
+    string EnemyAlias(IBattleNpc npc)
+    {
+        if(!enemyAliases.TryGetValue(npc.NameId,out var label))
+        {
+            label=$"敵方 #{npc.NameId}";
+            try {if(data.GetExcelSheet<BNpcName>().TryGetRow(npc.NameId,out var row))label=$"{row.Singular.ExtractText()} #{npc.NameId}";}catch(Exception){}
+            if(enemyAliases.Count>=1024)enemyAliases.Clear();enemyAliases[npc.NameId]=label;
+        }
+        return label;
+    }
+    static MapActor Marker(IGameObject obj,ActorKind kind,string alias)
+    {
+        float hp=obj is ICharacter ch && ch.MaxHp>0?Math.Clamp(100f*ch.CurrentHp/ch.MaxHp,0,100):-1;
+        bool casting=obj is IBattleChara bc && bc.IsCasting;
+        return new(obj.GameObjectId,kind,obj.Position,obj.Rotation,obj.IsDead,casting,casting?((IBattleChara)obj).CastActionId:0,alias,hp);
+    }
+    static IReadOnlyList<SeenActor> Observe(IEnumerable<(IGameObject Obj,string Alias,ActorKind Kind)> input)
+    {
+        var list=input.DistinctBy(x=>x.Obj.GameObjectId).Take(MapRecording.MaxActors).ToArray();
+        var byEntity=list.Where(x=>x.Obj.EntityId!=0).GroupBy(x=>x.Obj.EntityId).ToDictionary(g=>g.Key,g=>g.First().Obj.GameObjectId);
+        var result=new List<SeenActor>();
+        foreach(var x in list)
+        {
+            if(x.Obj is not IBattleChara bc)continue;
+            bool cast=bc.IsCasting&&bc.CastActionType==(byte)FFXIVClientStructs.FFXIV.Client.Game.ActionType.Action;
+            var statuses=bc.StatusList.Where(s=>s.StatusId>0).Take(FightRecorder.MaxStatus)
+                .Select(s=>new SeenStatus(s.StatusId,byEntity.GetValueOrDefault(s.SourceId))).ToArray();
+            result.Add(new(bc.GameObjectId,x.Alias,x.Kind,bc.IsDead,bc.CastActionId,cast,bc.CastTargetObjectId,bc.CurrentCastTime,statuses));
+        }
+        return result;
     }
     static IReadOnlyList<StyledSegment> ManualLines(IEnumerable<ManualShape> shapes,Vector3 center,float facing)
     {
@@ -170,19 +239,30 @@ public sealed class Plugin : IDalamudPlugin
             if(ImGui.BeginPopupModal("設定")){DrawHelp();if(ImGui.Button("關閉"))ImGui.CloseCurrentPopup();ImGui.EndPopup();}
             if(ImGui.BeginTabBar("工作台"))
             {
-                if(ImGui.BeginTabItem("模組 Modules")) { DrawModules(); ImGui.EndTabItem(); }
-                if(ImGui.BeginTabItem("快速繪圖 Quick Draw",toRules?ImGuiTabItemFlags.SetSelected:ImGuiTabItemFlags.None))
+                if(ImGui.BeginTabItem("首頁 Home",nav==0?ImGuiTabItemFlags.SetSelected:ImGuiTabItemFlags.None)){if(nav==0)nav=-1; DrawHome();ImGui.EndTabItem();}
+                if(ImGui.BeginTabItem("模組 Modules",nav==1?ImGuiTabItemFlags.SetSelected:ImGuiTabItemFlags.None)) { if(nav==1)nav=-1;DrawModules(); ImGui.EndTabItem(); }
+                if(ImGui.BeginTabItem("快速繪圖 Quick Draw",(toRules||nav==2)?ImGuiTabItemFlags.SetSelected:ImGuiTabItemFlags.None))
                 {
-                    toRules=false;
+                    toRules=false;if(nav==2)nav=-1;
                     if(ImGui.RadioButton("讀條規則",!quickManual))quickManual=false;ImGui.SameLine();
                     if(ImGui.RadioButton("手動圖形",quickManual))quickManual=true;
                     ActivateDraft(quickManual);
                     if(quickManual)DrawManual();else DrawRules();
                     ImGui.EndTabItem();
                 }
-                if(ImGui.BeginTabItem("即時戰場 Live Map")) { DrawMap(active,center,actors,markers,currentMap,rules,manual,draft); if(!replay)DrawActors(actors); ImGui.EndTabItem(); }
-                if(ImGui.BeginTabItem("戰鬥記錄 Fight Log")) { DrawObservations(); ImGui.EndTabItem(); }
-                if(ImGui.BeginTabItem("圖形資料庫 Library")) { DrawLibrary(); ImGui.EndTabItem(); }
+                if(ImGui.BeginTabItem("即時戰場 Live Map",nav==4?ImGuiTabItemFlags.SetSelected:ImGuiTabItemFlags.None))
+                { if(nav==4)nav=-1;
+                    if(ImGui.BeginTable("live-split",2,ImGuiTableFlags.Resizable))
+                    {
+                        ImGui.TableSetupColumn("地圖",ImGuiTableColumnFlags.WidthStretch,2);
+                        ImGui.TableSetupColumn("角色",ImGuiTableColumnFlags.WidthStretch,1);
+                        ImGui.TableNextColumn();DrawMap(active,center,actors,markers,currentMap,rules,manual,draft);
+                        ImGui.TableNextColumn();if(ImGui.BeginChild("actor-scroll",new Vector2(0,600),false))DrawActorPanel();ImGui.EndChild();ImGui.EndTable();
+                    }
+                    ImGui.EndTabItem();
+                }
+                if(ImGui.BeginTabItem("戰鬥記錄 Fight Log",nav==3?ImGuiTabItemFlags.SetSelected:ImGuiTabItemFlags.None)) {if(nav==3)nav=-1;DrawFightLog(); ImGui.EndTabItem(); }
+                if(ImGui.BeginTabItem("圖形資料庫 Library",nav==5?ImGuiTabItemFlags.SetSelected:ImGuiTabItemFlags.None)) {if(nav==5)nav=-1;DrawObservedLibrary(); DrawLibrary(); ImGui.EndTabItem(); }
                 ImGui.EndTabBar();
             }
             ImGui.TextColored(new Vector4(1,.85f,.48f,1),message);
@@ -223,12 +303,14 @@ public sealed class Plugin : IDalamudPlugin
                 if(mapRecording.At(replayIndex) is {} frame)
                 {
                     currentMap=frame.Identity;markers=frame.Actors;rules=frame.Rules;manual=[];draft=[];
+                    actors=frame.Casts.ToList();
                     center=frame.Actors.FirstOrDefault(a=>a.Kind==ActorKind.Self)?.Position??Vector3.Zero;
                     ImGui.Text($"回放：區域 {currentMap.Territory}／地圖 {currentMap.MapId}　{frame.Seconds-mapRecording.Frames[0].Seconds:F1} 秒");
                     foreach(var cast in frame.Casts.Take(8))ImGui.Text($"觀察讀條 {cast.Action}　NPC {cast.ObjectId:X}　{Math.Max(0,cast.Total-cast.Current):F1} 秒");
                 }
             }
         }
+        displayMarkers=markers;displayCasts=actors;
         Vector2 player=new(center.X,center.Z);
         if(mapIdentity!=currentMap){mapIdentity=currentMap;mapView.Recenter(player);}
         mapView.Track(player);
@@ -286,23 +368,113 @@ public sealed class Plugin : IDalamudPlugin
             else dl.AddCircleFilled(p,5,col,20);
             if(showFacing){var d=new Vector2(MathF.Sin(marker.Facing),MathF.Cos(marker.Facing));dl.AddLine(p,p+d*13,col,2);}
             if(marker.Id==selected && !replay)dl.AddCircle(p,10,0xFFFFFFFF,20,1.5f);
-            if(showLabels)dl.AddText(p+new Vector2(8,-9),0xFFFFFFFF,marker.Kind==ActorKind.Self?"自己":marker.Kind==ActorKind.Party?$"隊友 {partyIndex}":marker.Casting?$"技能 {marker.Action}":$"NPC {marker.Id:X}");
+            if(showLabels)dl.AddText(p+new Vector2(8,-9),0xFFFFFFFF,marker.Alias+(marker.Casting?$" 技能 {marker.Action}":""));
         }
         dl.PopClipRect();
         ImGui.Text(real?$"遊戲地圖：{currentMap.MapId}，原生地圖座標；非碰撞判定。":!showMapTexture?"示意圖：已關閉地圖背景。":mapProjection is null?mapNote:"示意圖：地圖紋理未載入、尺寸不符或座標不在圖內。");
         ImGui.Text("左鍵拖曳自由平移、滾輪縮放；綠三角＝自己、藍方形＝隊友、紅圓形＝敵方。");
     }
-    void DrawActors(List<Cast> actors)
+    void DrawHome()
     {
-        if(ImGui.Button("回到自己")) selected=0;
-        ImGui.Text("選擇觀察對象（僅畫布，不改變遊戲目標）");
-        foreach(var a in actors)
+        if(homeIcon is {} icon && icon.TryGetWrap(out var wrap,out _)){ImGui.Image(wrap.Handle,new Vector2(76,76));ImGui.SameLine();}
+        ImGui.BeginGroup();ImGui.TextColored(new Vector4(.55f,.9f,1,1),"Xaiver Draw");ImGui.Text("v0.1.4.0｜繁中機制視覺化工作台");ImGui.TextWrapped("原創、唯讀；本機資料、不自動施放。");ImGui.EndGroup();
+        ImGui.Separator();
+        (string title,string detail,int dest)[] shortcuts=[("模組","依副本管理與啟用規則",1),("快速繪圖","新增讀條規則或手動畫布",2),("戰鬥記錄","本機觀察、篩選及匯出",3),("即時戰場","瀏覽遊戲地圖和角色、回放",4),("資料庫","觀察技能、圖形範本、模組分享",5),("設定","啟用範圍、功能說明",6)];
+        foreach(var entry in shortcuts)
         {
-            ImGui.PushID(a.ObjectId.ToString());
-            if(ImGui.Selectable($"NPC {a.ObjectId:X}　{(a.Casting?$"讀條 {a.Action}　{Math.Max(0,a.Total-a.Current):F1} 秒":"未讀條")}",selected==a.ObjectId)) selected=a.ObjectId;
-            if(a.Casting && a.NativeAction && a.Action>0) { ImGui.SameLine(); if(ImGui.SmallButton("帶入規則")) Populate(a.Territory,a.Action); }
+            if(ImGui.Button(entry.title,new Vector2(155,44)))
+            {if(entry.dest==6)ImGui.OpenPopup("首頁設定");else nav=entry.dest;}
+            ImGui.SameLine();ImGui.TextWrapped(entry.detail);
+        }
+        if(ImGui.BeginPopupModal("首頁設定")){DrawHelp();if(ImGui.Button("關閉"))ImGui.CloseCurrentPopup();ImGui.EndPopup();}
+        ImGui.Separator();ImGui.Text($"規則 {config.Rules.Count}　戰鬥事件 {fight.Events.Count}　錄製地圖 {mapRecording.Frames.Count} 幀");
+    }
+    void DrawActorPanel()
+    {
+        ImGui.Text(replay?"回放角色（唯讀）":"即時角色（僅已觀察）");
+        ImGui.InputText("搜尋角色／ID",ref actorSearch,128);
+        if(!replay&&ImGui.Button("回到自己"))selected=0;
+        foreach(var a in displayMarkers.Where(a=>MatchesText($"{a.Alias} {a.Action}",actorSearch)))
+        {
+            if(a.Kind==ActorKind.Party&&!showParty||a.Kind==ActorKind.Hostile&&!showHostile||a.Dead&&!showDead)continue;
+            ImGui.PushID(a.Id.ToString());
+            if(ImGui.Selectable(a.Alias,selected==a.Id&&!replay)&&!replay&&a.Kind==ActorKind.Hostile)selected=a.Id;
+            if(a.Hp>=0)ImGui.ProgressBar(Math.Clamp(a.Hp/100,0,1),new Vector2(-1,10),$"{a.Hp:F0}%");else ImGui.Text("HP 未知");
+            if(a.Casting)ImGui.Text($"讀條技能 {a.Action}");
+            var c=displayCasts.FirstOrDefault(c=>c.ObjectId==a.Id&&c.Casting&&c.NativeAction);
+            if(!replay&&c is not null&&ImGui.SmallButton("帶入規則"))Populate(c.Territory,c.Action);
             ImGui.PopID();
         }
+    }
+    static bool MatchesText(string text,string filter)=>string.IsNullOrWhiteSpace(filter)||text.Contains(filter,StringComparison.OrdinalIgnoreCase);
+    static string KindName(FightKind k)=>k switch{FightKind.CastStart=>"讀條開始",FightKind.CastVisible=>"首次看到讀條",FightKind.CastStop=>"讀條停止",FightKind.StatusGain=>"狀態新增",FightKind.StatusLoss=>"狀態消失",FightKind.Death=>"倒下",FightKind.Revive=>"復原",_=>"未確認"};
+    void DrawFightLog()
+    {
+        ImGui.TextWrapped("本機觀察記錄，非伺服器封包、命中、傷害或機制判定。角色姓名與帳號不讀取。");
+        ImGui.Checkbox("啟用記錄",ref fightEnabled);ImGui.SameLine();ImGui.Checkbox("僅副本",ref dutyOnly);ImGui.SameLine();ImGui.Checkbox("暫停",ref fightPaused);
+        ImGui.Checkbox("自動捲動",ref autoScroll);ImGui.SameLine();if(ImGui.Button("跳到最新")){jumpLatest=true;pullFilter=-1;}
+        ImGui.SameLine();if(ImGui.Button("清空戰鬥記錄"))ImGui.OpenPopup("清空記錄?");
+        if(ImGui.BeginPopupModal("清空記錄?")){ImGui.Text("清除本機記憶體記錄？");if(ImGui.Button("清除")){fight.Clear();pullFilter=-1;ImGui.CloseCurrentPopup();}ImGui.SameLine();if(ImGui.Button("取消"))ImGui.CloseCurrentPopup();ImGui.EndPopup();}
+        string[] eventKinds=["全部","讀條開始","首次看到讀條","讀條停止","狀態新增","狀態消失","倒下","復原"];
+        int kind=kindFilter+1;if(ImGui.Combo("事件種類",ref kind,eventKinds,eventKinds.Length))kindFilter=kind-1;
+        ImGui.InputText("來源、目標或技能／狀態 ID",ref fightSearch,128);
+        ImGui.Text("表格時間為段落起始後秒數；匯出保留本次外掛工作階段的單調時間。");
+        var filtered=fight.Events.Where(e=>(pullFilter<0||e.Pull==pullFilter)&&(kindFilter<0||(int)e.Kind==kindFilter)&&MatchesText($"{e.Source} {e.Target} {e.Id} {e.Detail}",fightSearch)).ToArray();
+        if(ImGui.Button("複製文字"))ImGui.SetClipboardText(FightRecorder.ExportText(filtered));
+        ImGui.SameLine();if(ImGui.Button("複製 JSON"))ImGui.SetClipboardText(FightRecorder.ExportJson(filtered));
+        ImGui.SameLine();ImGui.Text($"{filtered.Length}/{fight.Events.Count}");
+        if(ImGui.BeginTable("log-layout",2,ImGuiTableFlags.Resizable))
+        {
+            ImGui.TableSetupColumn("戰鬥段落",ImGuiTableColumnFlags.WidthStretch,1);ImGui.TableSetupColumn("明細",ImGuiTableColumnFlags.WidthStretch,4);ImGui.TableNextColumn();
+            if(ImGui.Selectable("全部段落",pullFilter<0))pullFilter=-1;
+            foreach(var p in fight.Pulls.Reverse())if(ImGui.Selectable($"#{p.Number} {(p.Combat?"戰鬥":"非戰鬥")}｜{p.Zone.Territory}",pullFilter==p.Number))pullFilter=p.Number;
+            ImGui.TableNextColumn();
+            if(ImGui.BeginChild("log-scroll",new Vector2(0,400),false))
+            {
+                if(ImGui.BeginTable("event-rows",5,ImGuiTableFlags.RowBg|ImGuiTableFlags.BordersInnerV|ImGuiTableFlags.Resizable))
+                {
+                    foreach(var header in new[]{"時間","來源","事件","目標","細節"})ImGui.TableSetupColumn(header);
+                    ImGui.TableHeadersRow();
+                    foreach(var e in filtered)
+                    {
+                        ImGui.TableNextRow();ImGui.TableNextColumn();ImGui.Text($"{e.Time-(fight.Pulls.FirstOrDefault(p=>p.Number==e.Pull)?.Start??0):F2}");
+                        ImGui.TableNextColumn();ImGui.TextWrapped(e.Source);ImGui.TableNextColumn();ImGui.TextWrapped(KindName(e.Kind));
+                        ImGui.TableNextColumn();ImGui.TextWrapped(e.Target);ImGui.TableNextColumn();ImGui.TextWrapped($"{e.Id}　{e.Detail}");
+                    }
+                    ImGui.EndTable();
+                }
+                if(jumpLatest||autoScroll&&filtered.LastOrDefault()!=lastLogEvent){ImGui.SetScrollHereY(1);jumpLatest=false;}
+                lastLogEvent=filtered.LastOrDefault();
+            }
+            ImGui.EndChild();ImGui.EndTable();
+        }
+        if(ImGui.CollapsingHeader("舊版敵方讀條觀察（精簡）"))DrawObservations();
+    }
+    string ZoneName(uint id)
+    {
+        try{if(data.GetExcelSheet<TerritoryType>().TryGetRow(id,out var row)){var name=row.PlaceName.Value.Name.ExtractText();if(!string.IsNullOrWhiteSpace(name))return $"{name}（{id}）";}}catch(Exception){}
+        return $"區域 {id}";
+    }
+    void DrawObservedLibrary()
+    {
+        ImGui.TextWrapped("依本機戰鬥觀察區域整理；讀條可建立草稿，狀態暫不支援作為觸發條件。");
+        var entries=fight.Events.Where(e=>e.Id>0 && (e.ActorKind==ActorKind.Hostile || e.Kind is FightKind.StatusGain or FightKind.StatusLoss)).GroupBy(e=>(e.Zone.Territory,e.Id,Status:e.Kind is FightKind.StatusGain or FightKind.StatusLoss)).ToArray();
+        if(ImGui.BeginTable("lib-observed",2,ImGuiTableFlags.Resizable))
+        {
+            ImGui.TableSetupColumn("區域",ImGuiTableColumnFlags.WidthStretch,1);ImGui.TableSetupColumn("觀察資料",ImGuiTableColumnFlags.WidthStretch,3);
+            ImGui.TableNextColumn();if(ImGui.Selectable("所有區域",libraryZone<0))libraryZone=-1;
+            foreach(var z in entries.Select(e=>e.Key.Territory).Distinct().Order())if(ImGui.Selectable($"{ZoneName(z)}##{z}",libraryZone==(int)z))libraryZone=(int)z;
+            ImGui.TableNextColumn();ImGui.InputText("搜尋技能／狀態 ID",ref librarySearch,128);
+            foreach(var g in entries.Where(g=>(libraryZone<0||g.Key.Territory==(uint)libraryZone)&&MatchesText($"{g.Key.Id} {g.First().Source}",librarySearch)))
+            {
+                ImGui.PushID($"{g.Key.Territory}/{g.Key.Id}/{g.Key.Status}");
+                ImGui.Text($"{(g.Key.Status?"狀態":"技能")} {g.Key.Id}｜{g.First().Source}｜{g.Count()}");
+                if(!g.Key.Status){ImGui.SameLine();if(ImGui.SmallButton("建立快速規則草稿"))Populate(g.Key.Territory,g.Key.Id);}else ImGui.Text("尚不支援狀態觸發");
+                ImGui.PopID();
+            }
+            ImGui.EndTable();
+        }
+        ImGui.Separator();
     }
     void Populate(uint t,uint a) { quickManual=false;ActivateDraft(false); territory=(int)Math.Min(t,int.MaxValue);action=(int)Math.Min(a,int.MaxValue);editRule=-1;label=$"技能 {a}";toRules=true;message="已帶入規則草稿，確認形狀和尺寸後手動儲存。"; }
     void ActivateDraft(bool manual)
@@ -407,6 +579,47 @@ public sealed class Plugin : IDalamudPlugin
     }
     void DrawModules()
     {
+        ImGui.TextColored(new Vector4(.55f,.9f,1,1),"內建絕本｜7 場");
+        ImGui.TextWrapped("15 個已觀察讀條的幾何範圍（12 簡單、3 僅首段），不是完整機制。每場總開關和個別規則預設皆關閉，階段僅整理，非自動階段偵測。");
+        if(ultimate.Error is {} error)ImGui.TextWrapped(error);
+        foreach(var fight in ultimate.Fights)
+        {
+            ImGui.PushID(fight.Code);
+            bool master=config.EnabledUltimateDuties.Contains(fight.Territory);
+            if(ImGui.Checkbox("##fight-master",ref master))
+            {
+                if(master)config.EnabledUltimateDuties.Add(fight.Territory);else config.EnabledUltimateDuties.Remove(fight.Territory);
+                Save();
+            }
+            ImGui.SameLine();
+            if(ImGui.TreeNode($"{fight.Name}（{fight.Code}）｜{fight.Rules.Count()} 個讀條範圍"))
+            {
+                foreach(var phase in fight.Phases)
+                {
+                    ImGui.PushID(phase.Name);
+                    if(ImGui.TreeNode($"{phase.Name}｜{(phase.Rules.Count==0?"尚未實作":$"{phase.Rules.Count} 個讀條範圍")}"))
+                    {
+                        if(phase.Rules.Count==0)ImGui.TextDisabled("此階段目前沒有可靠可用的規則。");
+                        foreach(var r in phase.Rules)
+                        {
+                            var key=UltimateCatalog.Key(r);ImGui.PushID(key);
+                            bool enabled=config.EnabledUltimateRules.Contains(key);
+                            if(ImGui.Checkbox("##builtin-rule",ref enabled))
+                            {if(enabled)config.EnabledUltimateRules.Add(key);else config.EnabledUltimateRules.Remove(key);Save();}
+                            ImGui.SameLine();ImGui.TextWrapped($"{r.Label}　技能 {r.Action}　{Shapes[(int)r.Shape]}");
+                            if(UltimateCatalog.Partial.Contains((r.Territory,r.Action)))ImGui.TextColored(new Vector4(1,.73f,.42f,1),"僅初始／首段讀條範圍，不含後續移動、地雷或地板效果。");
+                            if(r.Territory==777&&r.Action==11078)ImGui.TextDisabled("只在棘羽仍可被觀察為活著且敵對、正在原生讀條時繪製。");
+                            ImGui.PopID();
+                        }
+                        ImGui.TreePop();
+                    }
+                    ImGui.PopID();
+                }
+                ImGui.TreePop();
+            }
+            ImGui.PopID();
+        }
+        ImGui.Separator();ImGui.TextColored(new Vector4(.55f,.9f,1,1),"自訂模組｜與內建絕本分開");
         ImGui.TextWrapped("模組依區域和名稱分組。原有規則保留在自訂模組；沒有內建副本技能 ID。");
         foreach(var group in config.Rules.GroupBy(r=>new ModuleKey(r.Territory,r.Module)).ToArray())
         {
@@ -464,10 +677,10 @@ public sealed class Plugin : IDalamudPlugin
     void Save()=>pi.SavePluginConfig(config);
     public void Dispose()
     {
-        disposed=true;preview=false;manualWorld=false;record=false;window=false;observation.Clear();frames.Reset();
+        disposed=true;preview=false;manualWorld=false;record=false;window=false;observation.Clear();frames.Reset();ultimateFrames.Reset();
         client.TerritoryChanged-=TerritoryChanged;
         client.MapIdChanged-=MapChanged;
-        mapRecording.Clear();mapTexture=null;mapProjection=null;
+        mapRecording.Clear();fight.Clear();homeIcon=null;mapTexture=null;mapProjection=null;
         pi.UiBuilder.Draw-=Draw;
         pi.UiBuilder.OpenConfigUi-=Open;
         pi.UiBuilder.OpenMainUi-=Open;

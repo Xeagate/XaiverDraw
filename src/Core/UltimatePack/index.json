@@ -1,0 +1,268 @@
+{
+  "format": "xaiver-draw-ultimate-evidence-v1",
+  "runtimeSchema": 1,
+  "defaultEnabled": false,
+  "counts": {
+    "fights": 7,
+    "rules": 15,
+    "fullSimpleGeometry": 12,
+    "castStageOnly": 3,
+    "auditedDirectDeclarations": 72,
+    "deferredDirectDeclarations": 58,
+    "filesAudited": 221
+  },
+  "notes": [
+    "Phase labels are grouping metadata, not a runtime phase detector. IDs proven unique to the listed phase in source; reused IDs omitted.",
+    "All rules render observed hostile self-centered live casts, not predicted damage or safe positions. No actor/ground paths, offsets, automatic actions, map or phase sync.",
+    "Three cast-stage-only rules do not claim full mechanics. UWU Gigastorm is conditional on the actor appearing alive and hostile during the native cast.",
+    "Unlisted phases/complex mechanics are not implemented; this is not a reconstruction of another plugin's catalog."
+  ],
+  "modules": [
+    {
+      "file": "modules/DMU.json",
+      "fight": "絕妖星亂舞",
+      "territory": 1363,
+      "rules": 2,
+      "phaseCounts": [
+        {
+          "phase": "P1",
+          "count": 0,
+          "status": "not implemented"
+        },
+        {
+          "phase": "P2",
+          "count": 0,
+          "status": "not implemented"
+        },
+        {
+          "phase": "P3",
+          "count": 1,
+          "status": "observed-cast geometry only"
+        },
+        {
+          "phase": "P4",
+          "count": 0,
+          "status": "not implemented"
+        },
+        {
+          "phase": "P5",
+          "count": 1,
+          "status": "observed-cast geometry only"
+        }
+      ]
+    },
+    {
+      "file": "modules/FRU.json",
+      "fight": "絕伊甸",
+      "territory": 1238,
+      "rules": 6,
+      "phaseCounts": [
+        {
+          "phase": "P1",
+          "count": 2,
+          "status": "observed-cast geometry only"
+        },
+        {
+          "phase": "P2",
+          "count": 4,
+          "status": "observed-cast geometry only"
+        },
+        {
+          "phase": "P3",
+          "count": 0,
+          "status": "not implemented"
+        },
+        {
+          "phase": "P4",
+          "count": 0,
+          "status": "not implemented"
+        },
+        {
+          "phase": "P5",
+          "count": 0,
+          "status": "not implemented"
+        }
+      ]
+    },
+    {
+      "file": "modules/DSR.json",
+      "fight": "絕龍詩",
+      "territory": 968,
+      "rules": 2,
+      "phaseCounts": [
+        {
+          "phase": "P1",
+          "count": 1,
+          "status": "observed-cast geometry only"
+        },
+        {
+          "phase": "P1.5",
+          "count": 0,
+          "status": "not implemented"
+        },
+        {
+          "phase": "P2",
+          "count": 0,
+          "status": "not implemented"
+        },
+        {
+          "phase": "P3",
+          "count": 0,
+          "status": "not implemented"
+        },
+        {
+          "phase": "P4",
+          "count": 0,
+          "status": "not implemented"
+        },
+        {
+          "phase": "P4.5",
+          "count": 0,
+          "status": "not implemented"
+        },
+        {
+          "phase": "P5",
+          "count": 0,
+          "status": "not implemented"
+        },
+        {
+          "phase": "P6",
+          "count": 1,
+          "status": "observed-cast geometry only"
+        },
+        {
+          "phase": "P7",
+          "count": 0,
+          "status": "not implemented"
+        }
+      ]
+    },
+    {
+      "file": "modules/TOP.json",
+      "fight": "絕歐米茄",
+      "territory": 1122,
+      "rules": 2,
+      "phaseCounts": [
+        {
+          "phase": "P1",
+          "count": 0,
+          "status": "not implemented"
+        },
+        {
+          "phase": "P2",
+          "count": 0,
+          "status": "not implemented"
+        },
+        {
+          "phase": "P3",
+          "count": 0,
+          "status": "not implemented"
+        },
+        {
+          "phase": "P4",
+          "count": 0,
+          "status": "not implemented"
+        },
+        {
+          "phase": "P5",
+          "count": 0,
+          "status": "not implemented"
+        },
+        {
+          "phase": "P6",
+          "count": 2,
+          "status": "observed-cast geometry only"
+        }
+      ]
+    },
+    {
+      "file": "modules/TEA.json",
+      "fight": "絕亞歷山大",
+      "territory": 887,
+      "rules": 1,
+      "phaseCounts": [
+        {
+          "phase": "P1",
+          "count": 0,
+          "status": "not implemented"
+        },
+        {
+          "phase": "P2",
+          "count": 1,
+          "status": "observed-cast geometry only"
+        },
+        {
+          "phase": "P3",
+          "count": 0,
+          "status": "not implemented"
+        },
+        {
+          "phase": "P4",
+          "count": 0,
+          "status": "not implemented"
+        }
+      ]
+    },
+    {
+      "file": "modules/UWU.json",
+      "fight": "絕神兵",
+      "territory": 777,
+      "rules": 1,
+      "phaseCounts": [
+        {
+          "phase": "P1",
+          "count": 1,
+          "status": "observed-cast geometry only"
+        },
+        {
+          "phase": "P2",
+          "count": 0,
+          "status": "not implemented"
+        },
+        {
+          "phase": "P3",
+          "count": 0,
+          "status": "not implemented"
+        },
+        {
+          "phase": "P4",
+          "count": 0,
+          "status": "not implemented"
+        }
+      ]
+    },
+    {
+      "file": "modules/UCOB.json",
+      "fight": "絕巴哈姆特",
+      "territory": 733,
+      "rules": 1,
+      "phaseCounts": [
+        {
+          "phase": "P1",
+          "count": 0,
+          "status": "not implemented"
+        },
+        {
+          "phase": "P2",
+          "count": 0,
+          "status": "not implemented"
+        },
+        {
+          "phase": "P3",
+          "count": 0,
+          "status": "not implemented"
+        },
+        {
+          "phase": "P4",
+          "count": 0,
+          "status": "not implemented"
+        },
+        {
+          "phase": "P5",
+          "count": 1,
+          "status": "observed-cast geometry only"
+        }
+      ]
+    }
+  ]
+}

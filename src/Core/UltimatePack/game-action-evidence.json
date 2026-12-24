@@ -1,0 +1,141 @@
+{
+  "schema": "exdschema@2:rev:e773c41a90aed788cf4c1c48469fa85618ef01fb",
+  "version": "a6763f1ad063eb10",
+  "rows": [
+    {
+      "row_id": 47890,
+      "fields": {
+        "Cast100ms": 70,
+        "CastType": 5,
+        "EffectRange": 11,
+        "Name": "_rsv_47890_-1_1_0_0_SE2DC5B04_EE2DC5B04"
+      }
+    },
+    {
+      "row_id": 47927,
+      "fields": {
+        "Cast100ms": 50,
+        "CastType": 2,
+        "EffectRange": 8,
+        "Name": "_rsv_47927_-1_1_0_0_SE2DC5B04_EE2DC5B04"
+      }
+    },
+    {
+      "row_id": 40152,
+      "fields": {
+        "Cast100ms": 80,
+        "CastType": 2,
+        "EffectRange": 5,
+        "Name": "Brightfire"
+      }
+    },
+    {
+      "row_id": 40153,
+      "fields": {
+        "Cast100ms": 80,
+        "CastType": 2,
+        "EffectRange": 10,
+        "Name": "Brightfire"
+      }
+    },
+    {
+      "row_id": 40202,
+      "fields": {
+        "Cast100ms": 60,
+        "CastType": 2,
+        "EffectRange": 16,
+        "Name": "Axe Kick"
+      }
+    },
+    {
+      "row_id": 40203,
+      "fields": {
+        "Cast100ms": 60,
+        "CastType": 10,
+        "EffectRange": 20,
+        "Name": "Scythe Kick"
+      }
+    },
+    {
+      "row_id": 40200,
+      "fields": {
+        "Cast100ms": 50,
+        "CastType": 2,
+        "EffectRange": 5,
+        "Name": "Frigid Needle"
+      }
+    },
+    {
+      "row_id": 40205,
+      "fields": {
+        "Cast100ms": 100,
+        "CastType": 10,
+        "EffectRange": 20,
+        "Name": "Reflected Scythe Kick"
+      }
+    },
+    {
+      "row_id": 25307,
+      "fields": {
+        "Cast100ms": 50,
+        "CastType": 2,
+        "EffectRange": 6,
+        "Name": "Full Dimension"
+      }
+    },
+    {
+      "row_id": 27960,
+      "fields": {
+        "Cast100ms": 70,
+        "CastType": 10,
+        "EffectRange": 35,
+        "Name": "Swirling Blizzard"
+      }
+    },
+    {
+      "row_id": 31666,
+      "fields": {
+        "Cast100ms": 40,
+        "CastType": 2,
+        "EffectRange": 10,
+        "Name": "Cosmo Meteor"
+      }
+    },
+    {
+      "row_id": 31663,
+      "fields": {
+        "Cast100ms": 30,
+        "CastType": 2,
+        "EffectRange": 6,
+        "Name": "Wave Cannon"
+      }
+    },
+    {
+      "row_id": 18513,
+      "fields": {
+        "Cast100ms": 30,
+        "CastType": 2,
+        "EffectRange": 5,
+        "Name": "Hidden Minefield"
+      }
+    },
+    {
+      "row_id": 11078,
+      "fields": {
+        "Cast100ms": 30,
+        "CastType": 5,
+        "EffectRange": 6,
+        "Name": "Gigastorm"
+      }
+    },
+    {
+      "row_id": 9968,
+      "fields": {
+        "Cast100ms": 40,
+        "CastType": 2,
+        "EffectRange": 6,
+        "Name": "Exaflare"
+      }
+    }
+  ]
+}

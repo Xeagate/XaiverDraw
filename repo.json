@@ -3,8 +3,8 @@
     "Author": "Xaiver",
     "Name": "Xaiver Draw",
     "InternalName": "XaiverDraw",
-    "AssemblyVersion": "0.1.3.0",
-    "Description": "新增即時原生地圖（無法核對時示意圖）、拖曳縮放、角色位置及朝向、記憶體回放；實機地圖對齊待驗。",
+    "AssemblyVersion": "0.1.4.0",
+    "Description": "新版首頁、戰鬥紀錄、機制資料庫、即時地圖角色清單，以及七絕15條可核實的讀條範圍（3條僅初始讀條，預設關閉）；實機待驗。",
     "ApplicableVersion": "any",
     "RepoUrl": "https://github.com/Xeagate/XaiverDraw",
     "Tags": [
@@ -16,12 +16,12 @@
     "LoadSync": false,
     "CanUnloadAsync": false,
     "LoadPriority": 0,
-    "IconUrl": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.3.0/icon.png",
+    "IconUrl": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.4.0/icon.png",
     "Punchline": "繁中自訂戰鬥讀條輪廓預覽",
     "AcceptsFeedback": true,
-    "DownloadLinkInstall": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.3.0/XaiverDraw.zip",
-    "DownloadLinkUpdate": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.3.0/XaiverDraw.zip",
-    "LastUpdate": 1798086389,
+    "DownloadLinkInstall": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.4.0/XaiverDraw.zip",
+    "DownloadLinkUpdate": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.4.0/XaiverDraw.zip",
+    "LastUpdate": 1798086986,
     "IsHide": false,
     "IsTestingExclusive": false
   }

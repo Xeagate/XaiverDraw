@@ -1,0 +1,527 @@
+{
+  "definition": "Direct simple class/action declarations only; not a count of all unimplemented mechanics",
+  "rows": [
+    {
+      "fight": "絕妖星亂舞",
+      "sourceModule": "DMU",
+      "action": 47837,
+      "aid": "AllThingsEnding",
+      "component": "P2Forsaken.cs",
+      "componentLine": 4,
+      "reason": "requires cast rotation, not live actor yaw; direction unavailable"
+    },
+    {
+      "fight": "絕妖星亂舞",
+      "sourceModule": "DMU",
+      "action": 47836,
+      "aid": "AllThingsEnding1",
+      "component": "P2Forsaken.cs",
+      "componentLine": 4,
+      "reason": "requires cast rotation, not live actor yaw; direction unavailable"
+    },
+    {
+      "fight": "絕妖星亂舞",
+      "sourceModule": "DMU",
+      "action": 47821,
+      "aid": "WingsOfDestructionLeft",
+      "component": "Phase2.cs",
+      "componentLine": 1295,
+      "reason": "requires cast rotation, not live actor yaw; direction unavailable"
+    },
+    {
+      "fight": "絕妖星亂舞",
+      "sourceModule": "DMU",
+      "action": 47822,
+      "aid": "WingsOfDestructionRight",
+      "component": "Phase2.cs",
+      "componentLine": 1295,
+      "reason": "requires cast rotation, not live actor yaw; direction unavailable"
+    },
+    {
+      "fight": "絕妖星亂舞",
+      "sourceModule": "DMU",
+      "action": 47873,
+      "aid": "DamningEdict",
+      "component": "Phase3.cs",
+      "componentLine": 1480,
+      "reason": "requires cast rotation, not live actor yaw; direction unavailable"
+    },
+    {
+      "fight": "絕妖星亂舞",
+      "sourceModule": "DMU",
+      "action": 47854,
+      "aid": "LookUponMeAndDespairAOE",
+      "component": "Phase3.cs",
+      "componentLine": 1482,
+      "reason": "requires cast rotation, not live actor yaw; direction unavailable"
+    },
+    {
+      "fight": "絕妖星亂舞",
+      "sourceModule": "DMU",
+      "action": 47885,
+      "aid": "BlizzardIIIBaitCast",
+      "component": "Phase3.cs",
+      "componentLine": 1873,
+      "reason": "requires native ground-cast location (unavailable in current public API)"
+    },
+    {
+      "fight": "絕妖星亂舞",
+      "sourceModule": "DMU",
+      "action": 50070,
+      "aid": "EdgeOfDeath",
+      "component": "Phase4.cs",
+      "componentLine": 300,
+      "reason": "requires cast rotation, not live actor yaw; direction unavailable"
+    },
+    {
+      "fight": "絕妖星亂舞",
+      "sourceModule": "DMU",
+      "action": 49769,
+      "aid": "ChaoticFloodAOE",
+      "component": "Phase5.cs",
+      "componentLine": 160,
+      "reason": "event/no cast; runtime matches only active native hostile casts"
+    },
+    {
+      "fight": "絕伊甸",
+      "sourceModule": "FRU",
+      "action": 40227,
+      "aid": "HallowedWingsL",
+      "component": "FRU.cs",
+      "componentLine": 14,
+      "reason": "requires cast rotation, not live actor yaw; direction unavailable"
+    },
+    {
+      "fight": "絕伊甸",
+      "sourceModule": "FRU",
+      "action": 40228,
+      "aid": "HallowedWingsR",
+      "component": "FRU.cs",
+      "componentLine": 14,
+      "reason": "requires cast rotation, not live actor yaw; direction unavailable"
+    },
+    {
+      "fight": "絕伊甸",
+      "sourceModule": "FRU",
+      "action": 40262,
+      "aid": "SinboundBlizzardAOE",
+      "component": "P2AbsoluteZero.cs",
+      "componentLine": 15,
+      "reason": "requires cast rotation, not live actor yaw; direction unavailable"
+    },
+    {
+      "fight": "絕伊甸",
+      "sourceModule": "FRU",
+      "action": 40256,
+      "aid": "HiemalStormAOE",
+      "component": "P2AbsoluteZero.cs",
+      "componentLine": 17,
+      "reason": "requires native ground-cast location (unavailable in current public API)"
+    },
+    {
+      "fight": "絕伊甸",
+      "sourceModule": "FRU",
+      "action": 40201,
+      "aid": "FrigidNeedleCross",
+      "component": "P2DiamondDust.cs",
+      "componentLine": 51,
+      "reason": "cross/composite geometry unsupported"
+    },
+    {
+      "fight": "絕伊甸",
+      "sourceModule": "FRU",
+      "action": 40219,
+      "aid": "HolyLightBurst",
+      "component": "P2LightRampant.cs",
+      "componentLine": 205,
+      "reason": "source limits active casters to 3; ordering/selection not represented"
+    },
+    {
+      "fight": "絕龍詩",
+      "sourceModule": "DSW1",
+      "action": 25306,
+      "aid": "EmptyDimension",
+      "component": "DSW1.cs",
+      "componentLine": 3,
+      "reason": "same AID used across phases; current territory+AID runtime cannot split independent phase toggles"
+    },
+    {
+      "fight": "絕龍詩",
+      "sourceModule": "DSW1",
+      "action": 25370,
+      "aid": "Skyblind",
+      "component": "PureOfHeart.cs",
+      "componentLine": 97,
+      "reason": "requires native ground-cast location (unavailable in current public API)"
+    },
+    {
+      "fight": "絕龍詩",
+      "sourceModule": "DSW2",
+      "action": 25545,
+      "aid": "AscalonsMercyConcealedAOE",
+      "component": "DSW2.cs",
+      "componentLine": 3,
+      "reason": "requires cast rotation, not live actor yaw; direction unavailable"
+    },
+    {
+      "fight": "絕龍詩",
+      "sourceModule": "DSW2",
+      "action": 26380,
+      "aid": "DrachenlanceAOE",
+      "component": "DSW2.cs",
+      "componentLine": 30,
+      "reason": "requires cast rotation, not live actor yaw; direction unavailable"
+    },
+    {
+      "fight": "絕龍詩",
+      "sourceModule": "DSW2",
+      "action": 27531,
+      "aid": "TwistingDive",
+      "component": "DSW2.cs",
+      "componentLine": 37,
+      "reason": "requires cast rotation, not live actor yaw; direction unavailable"
+    },
+    {
+      "fight": "絕龍詩",
+      "sourceModule": "DSW2",
+      "action": 27533,
+      "aid": "Cauterize1",
+      "component": "DSW2.cs",
+      "componentLine": 39,
+      "reason": "requires cast rotation, not live actor yaw; direction unavailable"
+    },
+    {
+      "fight": "絕龍詩",
+      "sourceModule": "DSW2",
+      "action": 27534,
+      "aid": "Cauterize2",
+      "component": "DSW2.cs",
+      "componentLine": 39,
+      "reason": "requires cast rotation, not live actor yaw; direction unavailable"
+    },
+    {
+      "fight": "絕龍詩",
+      "sourceModule": "DSW2",
+      "action": 27539,
+      "aid": "SpearOfTheFuryP5",
+      "component": "DSW2.cs",
+      "componentLine": 41,
+      "reason": "requires cast rotation, not live actor yaw; direction unavailable"
+    },
+    {
+      "fight": "絕龍詩",
+      "sourceModule": "DSW2",
+      "action": 28591,
+      "aid": "HeavensStakeAOE",
+      "component": "P2SanctityOfTheWard2.cs",
+      "componentLine": 3,
+      "reason": "requires native ground-cast location (unavailable in current public API)"
+    },
+    {
+      "fight": "絕龍詩",
+      "sourceModule": "DSW2",
+      "action": 28592,
+      "aid": "HeavensStakeDonut",
+      "component": "P2SanctityOfTheWard2.cs",
+      "componentLine": 4,
+      "reason": "uncertain source geometry"
+    },
+    {
+      "fight": "絕龍詩",
+      "sourceModule": "DSW2",
+      "action": 25564,
+      "aid": "DimensionalCollapseAOE",
+      "component": "P2StrengthOfTheWard2.cs",
+      "componentLine": 134,
+      "reason": "requires native ground-cast location (unavailable in current public API)"
+    },
+    {
+      "fight": "絕龍詩",
+      "sourceModule": "DSW2",
+      "action": 26378,
+      "aid": "Geirskogul",
+      "component": "P3DiveFromGrace.cs",
+      "componentLine": 3,
+      "reason": "requires cast rotation, not live actor yaw; direction unavailable"
+    },
+    {
+      "fight": "絕龍詩",
+      "sourceModule": "DSW2",
+      "action": 25370,
+      "aid": "Skyblind",
+      "component": "P4Intermission.cs",
+      "componentLine": 97,
+      "reason": "requires native ground-cast location (unavailable in current public API)"
+    },
+    {
+      "fight": "絕龍詩",
+      "sourceModule": "DSW2",
+      "action": 25573,
+      "aid": "AltarFlareAOE",
+      "component": "P5WrathOfTheHeavens.cs",
+      "componentLine": 255,
+      "reason": "requires native ground-cast location (unavailable in current public API)"
+    },
+    {
+      "fight": "絕龍詩",
+      "sourceModule": "DSW2",
+      "action": 25306,
+      "aid": "EmptyDimension",
+      "component": "P5WrathOfTheHeavens.cs",
+      "componentLine": 257,
+      "reason": "same AID used across phases; current territory+AID runtime cannot split independent phase toggles"
+    },
+    {
+      "fight": "絕歐米茄",
+      "sourceModule": "TOP",
+      "action": 31500,
+      "aid": "BallisticImpact",
+      "component": "P1Pantokrator.cs",
+      "componentLine": 3,
+      "reason": "requires native ground-cast location (unavailable in current public API)"
+    },
+    {
+      "fight": "絕歐米茄",
+      "sourceModule": "TOP",
+      "action": 31539,
+      "aid": "OptimizedSagittariusArrow",
+      "component": "P2LimitlessSynergy.cs",
+      "componentLine": 3,
+      "reason": "requires cast rotation, not live actor yaw; direction unavailable"
+    },
+    {
+      "fight": "絕歐米茄",
+      "sourceModule": "TOP",
+      "action": 31616,
+      "aid": "P4WaveCannonProteanAOE",
+      "component": "P4WaveCannon.cs",
+      "componentLine": 42,
+      "reason": "requires cast rotation, not live actor yaw; direction unavailable"
+    },
+    {
+      "fight": "絕歐米茄",
+      "sourceModule": "TOP",
+      "action": 31482,
+      "aid": "DeltaExplosion",
+      "component": "P5Delta.cs",
+      "componentLine": 421,
+      "reason": "requires native ground-cast location (unavailable in current public API)"
+    },
+    {
+      "fight": "絕亞歷山大",
+      "sourceModule": "TEA",
+      "action": 18466,
+      "aid": "ProteanWaveLiquidVisBoss",
+      "component": "P1ProteanWaveLiquid.cs",
+      "componentLine": 3,
+      "reason": "requires cast rotation, not live actor yaw; direction unavailable"
+    },
+    {
+      "fight": "絕亞歷山大",
+      "sourceModule": "TEA",
+      "action": 18468,
+      "aid": "ProteanWaveLiquidVisHelper",
+      "component": "P1ProteanWaveLiquid.cs",
+      "componentLine": 3,
+      "reason": "requires cast rotation, not live actor yaw; direction unavailable"
+    },
+    {
+      "fight": "絕亞歷山大",
+      "sourceModule": "TEA",
+      "action": 18869,
+      "aid": "ProteanWaveTornadoVis",
+      "component": "P1ProteanWaveTornado.cs",
+      "componentLine": 31,
+      "reason": "requires cast rotation, not live actor yaw; direction unavailable"
+    },
+    {
+      "fight": "絕亞歷山大",
+      "sourceModule": "TEA",
+      "action": 18519,
+      "aid": "SacramentWormhole",
+      "component": "P3Wormhole.cs",
+      "componentLine": 4,
+      "reason": "cross/composite geometry unsupported"
+    },
+    {
+      "fight": "絕亞歷山大",
+      "sourceModule": "TEA",
+      "action": 18865,
+      "aid": "Sluice",
+      "component": "TEA.cs",
+      "componentLine": 5,
+      "reason": "requires native ground-cast location (unavailable in current public API)"
+    },
+    {
+      "fight": "絕亞歷山大",
+      "sourceModule": "TEA",
+      "action": 18481,
+      "aid": "HawkBlasterP2",
+      "component": "TEA.cs",
+      "componentLine": 32,
+      "reason": "requires native ground-cast location (unavailable in current public API)"
+    },
+    {
+      "fight": "絕亞歷山大",
+      "sourceModule": "TEA",
+      "action": 19058,
+      "aid": "SpinCrusher",
+      "component": "TEA.cs",
+      "componentLine": 34,
+      "reason": "requires cast rotation, not live actor yaw; direction unavailable"
+    },
+    {
+      "fight": "絕巴哈姆特",
+      "sourceModule": "UCOB",
+      "action": 9930,
+      "aid": "WingsOfSalvation",
+      "component": "P2BahamutsFavor.cs",
+      "componentLine": 624,
+      "reason": "requires native ground-cast location (unavailable in current public API)"
+    },
+    {
+      "fight": "絕巴哈姆特",
+      "sourceModule": "UCOB",
+      "action": 9913,
+      "aid": "ThermionicBurst",
+      "component": "P2Heavensfall.cs",
+      "componentLine": 64,
+      "reason": "requires cast rotation, not live actor yaw; direction unavailable"
+    },
+    {
+      "fight": "絕巴哈姆特",
+      "sourceModule": "UCOB",
+      "action": 9906,
+      "aid": "TwistingDive",
+      "component": "P3QuickmarchTrio.cs",
+      "componentLine": 115,
+      "reason": "requires cast rotation, not live actor yaw; direction unavailable"
+    },
+    {
+      "fight": "絕巴哈姆特",
+      "sourceModule": "UCOB",
+      "action": 9923,
+      "aid": "LunarDive",
+      "component": "P3QuickmarchTrio.cs",
+      "componentLine": 116,
+      "reason": "requires cast rotation, not live actor yaw; direction unavailable"
+    },
+    {
+      "fight": "絕巴哈姆特",
+      "sourceModule": "UCOB",
+      "action": 9953,
+      "aid": "MegaflareDive",
+      "component": "P3QuickmarchTrio.cs",
+      "componentLine": 117,
+      "reason": "requires cast rotation, not live actor yaw; direction unavailable"
+    },
+    {
+      "fight": "絕巴哈姆特",
+      "sourceModule": "UCOB",
+      "action": 9949,
+      "aid": "MegaflarePuddle",
+      "component": "P3QuickmarchTrio.cs",
+      "componentLine": 209,
+      "reason": "requires native ground-cast location (unavailable in current public API)"
+    },
+    {
+      "fight": "絕神兵",
+      "sourceModule": "UWU",
+      "action": 11073,
+      "aid": "GreatWhirlwind",
+      "component": "P1MistralSong.cs",
+      "componentLine": 184,
+      "reason": "requires native ground-cast location (unavailable in current public API)"
+    },
+    {
+      "fight": "絕神兵",
+      "sourceModule": "UWU",
+      "action": 11098,
+      "aid": "EruptionAOE",
+      "component": "P2Eruption.cs",
+      "componentLine": 5,
+      "reason": "requires native ground-cast location (unavailable in current public API)"
+    },
+    {
+      "fight": "絕神兵",
+      "sourceModule": "UWU",
+      "action": 11091,
+      "aid": "Slipstream",
+      "component": "UWU.cs",
+      "componentLine": 3,
+      "reason": "requires cast rotation, not live actor yaw; direction unavailable"
+    },
+    {
+      "fight": "絕神兵",
+      "sourceModule": "UWU",
+      "action": 11090,
+      "aid": "EyeOfTheStorm",
+      "component": "UWU.cs",
+      "componentLine": 5,
+      "reason": "same AID used across phases; current territory+AID runtime cannot split independent phase toggles"
+    },
+    {
+      "fight": "絕神兵",
+      "sourceModule": "UWU",
+      "action": 11105,
+      "aid": "RadiantPlumeAOE",
+      "component": "UWU.cs",
+      "componentLine": 7,
+      "reason": "requires native ground-cast location (unavailable in current public API)"
+    },
+    {
+      "fight": "絕神兵",
+      "sourceModule": "UWU",
+      "action": 11109,
+      "aid": "WeightOfTheLandAOE",
+      "component": "UWU.cs",
+      "componentLine": 11,
+      "reason": "requires native ground-cast location (unavailable in current public API)"
+    },
+    {
+      "fight": "絕神兵",
+      "sourceModule": "UWU",
+      "action": 11150,
+      "aid": "MistralSongCone",
+      "component": "UWU.cs",
+      "componentLine": 45,
+      "reason": "requires cast rotation, not live actor yaw; direction unavailable"
+    },
+    {
+      "fight": "絕神兵",
+      "sourceModule": "UWU",
+      "action": 11140,
+      "aid": "AetherochemicalLaserCenter",
+      "component": "UWU.cs",
+      "componentLine": 48,
+      "reason": "requires cast rotation, not live actor yaw; direction unavailable"
+    },
+    {
+      "fight": "絕神兵",
+      "sourceModule": "UWU",
+      "action": 11141,
+      "aid": "AetherochemicalLaserRight",
+      "component": "UWU.cs",
+      "componentLine": 48,
+      "reason": "requires cast rotation, not live actor yaw; direction unavailable"
+    },
+    {
+      "fight": "絕神兵",
+      "sourceModule": "UWU",
+      "action": 11142,
+      "aid": "AetherochemicalLaserLeft",
+      "component": "UWU.cs",
+      "componentLine": 48,
+      "reason": "requires cast rotation, not live actor yaw; direction unavailable"
+    },
+    {
+      "fight": "絕神兵",
+      "sourceModule": "UWU",
+      "action": 11139,
+      "aid": "LightPillarAOE",
+      "component": "UWU.cs",
+      "componentLine": 50,
+      "reason": "requires native ground-cast location (unavailable in current public API)"
+    }
+  ]
+}

@@ -17,7 +17,7 @@ public sealed record Rule(uint Territory, uint Action, Shape Shape, float Radius
     static bool Finite(float x, float min, float max) => float.IsFinite(x) && x >= min && x <= max;
 }
 public record Cast(uint Territory, uint Action, ulong ObjectId, bool Enemy, bool Casting, bool NativeAction,
-    Vector3 Center, float Facing, float Current, float Total, Vector3? TargetCenter=null,float? TargetFacing=null);
+    Vector3 Center, float Facing, float Current, float Total, Vector3? TargetCenter=null,float? TargetFacing=null,ulong TargetId=0);
 public record Segment(Vector3 A, Vector3 B);
 public static class DrawEngine
 {

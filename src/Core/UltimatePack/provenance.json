@@ -1,0 +1,1197 @@
+{
+  "sourceTag": "7.5.8.36",
+  "commit": "eeefd107636588a7d0918438088d45a226c3495d",
+  "timelineCommit": "82629dcfad4850e46f23bb352986f97c2aa1dd30",
+  "timelineLocalCommit": "83b8a9dde2a7554b4ccc6904b45a68214f5b0032",
+  "genericAOEs": {
+    "path": "BossMod/Encounters/Components/GenericAOEs.cs",
+    "sha": "1e7bc8a8edb5653b5ba510aa190844a5c4f9bd33",
+    "line": 180
+  },
+  "rules": [
+    {
+      "territory": 1363,
+      "fight": "絕妖星亂舞",
+      "phase": "P3",
+      "action": 47890,
+      "hex": "BB12",
+      "aid": "ThunderIII",
+      "label": "P3｜暴雷（讀條圈）",
+      "shape": "circle",
+      "radius": 15,
+      "inner": 0,
+      "scope": "direct",
+      "limit": "固定半徑已納入艾克斯迪司碰撞半徑；僅施法者自體範圍。",
+      "game": {
+        "Cast100ms": 70,
+        "CastType": 5,
+        "EffectRange": 11,
+        "Name": "_rsv_47890_-1_1_0_0_SE2DC5B04_EE2DC5B04"
+      },
+      "bmr": {
+        "enum": {
+          "path": "BossMod/Modules/Dawntrail/Ultimate/DMU/DMUEnums.cs",
+          "line": 149,
+          "sha": "e4416f334ff76466391914252071129e31d056dc"
+        },
+        "component": {
+          "path": "BossMod/Modules/Dawntrail/Ultimate/DMU/Phase3.cs",
+          "line": 318,
+          "sha": "ca8ee1a82675d8058dd1c699e6d68b36308be5b3",
+          "shapeEvidence": "SimpleAOEs literal circle radius 15"
+        },
+        "state": {
+          "path": "BossMod/Modules/Dawntrail/Ultimate/DMU/DMUStates.cs",
+          "sha": "2f0f4e3387dc49f0f535a670a8db71501f8c78cf",
+          "proof": [
+            {
+              "line": 483,
+              "method": {
+                "line": 463,
+                "signature": "private void Phase3(uint id)"
+              }
+            },
+            {
+              "line": 484,
+              "method": {
+                "line": 463,
+                "signature": "private void Phase3(uint id)"
+              }
+            },
+            {
+              "line": 485,
+              "method": {
+                "line": 463,
+                "signature": "private void Phase3(uint id)"
+              }
+            }
+          ]
+        },
+        "tag": "7.5.8.36",
+        "commit": "eeefd107636588a7d0918438088d45a226c3495d"
+      },
+      "timeline": {
+        "file": "dancing_mad.txt",
+        "eventLines": [
+          161
+        ],
+        "commentLines": [
+          635
+        ],
+        "phaseContextLines": [],
+        "blobSha": "1edd447f79335355779f47527ed6e7bf10d2d1f0"
+      }
+    },
+    {
+      "territory": 1363,
+      "fight": "絕妖星亂舞",
+      "phase": "P5",
+      "action": 47927,
+      "hex": "BB37",
+      "aid": "ForsakenGround",
+      "label": "P5｜遺棄末地（初始讀條圈）",
+      "shape": "circle",
+      "radius": 8,
+      "inner": 0,
+      "scope": "cast-only",
+      "limit": "僅初始圈；讀條結束後的持續危險地板及地圖事件清除尚未實作。",
+      "game": {
+        "Cast100ms": 50,
+        "CastType": 2,
+        "EffectRange": 8,
+        "Name": "_rsv_47927_-1_1_0_0_SE2DC5B04_EE2DC5B04"
+      },
+      "bmr": {
+        "enum": {
+          "path": "BossMod/Modules/Dawntrail/Ultimate/DMU/DMUEnums.cs",
+          "line": 281,
+          "sha": "e4416f334ff76466391914252071129e31d056dc"
+        },
+        "component": {
+          "path": "BossMod/Modules/Dawntrail/Ultimate/DMU/Phase5.cs",
+          "line": 1107,
+          "sha": "5d3c013baf36bb04ee2424112afcd154393bb26b",
+          "shapeEvidence": "SimpleAOEs radius 8; override OnCastStarted creates actual circle centered on caster.Position; map-effect persistence excluded",
+          "additionalLines": [
+            1111,
+            1113,
+            1115,
+            1121,
+            1136,
+            1138
+          ]
+        },
+        "state": {
+          "path": "BossMod/Modules/Dawntrail/Ultimate/DMU/DMUStates.cs",
+          "sha": "2f0f4e3387dc49f0f535a670a8db71501f8c78cf",
+          "proof": [
+            {
+              "line": 302,
+              "method": {
+                "line": 191,
+                "signature": "private void Phase5(uint id)"
+              }
+            },
+            {
+              "line": 313,
+              "method": {
+                "line": 191,
+                "signature": "private void Phase5(uint id)"
+              }
+            }
+          ]
+        },
+        "tag": "7.5.8.36",
+        "commit": "eeefd107636588a7d0918438088d45a226c3495d"
+      },
+      "timeline": {
+        "file": "dancing_mad.txt",
+        "eventLines": [
+          474,
+          476,
+          478,
+          480
+        ],
+        "commentLines": [
+          656
+        ],
+        "phaseContextLines": [],
+        "blobSha": "1edd447f79335355779f47527ed6e7bf10d2d1f0"
+      }
+    },
+    {
+      "territory": 1238,
+      "fight": "絕伊甸",
+      "phase": "P1",
+      "action": 40152,
+      "hex": "9CD8",
+      "aid": "BrightfireSmall",
+      "label": "P1｜Brightfire（小圈）",
+      "shape": "circle",
+      "radius": 5,
+      "inner": 0,
+      "scope": "direct",
+      "limit": "只畫讀條範圍；不判定擊退前後風險。",
+      "game": {
+        "Cast100ms": 80,
+        "CastType": 2,
+        "EffectRange": 5,
+        "Name": "Brightfire"
+      },
+      "bmr": {
+        "enum": {
+          "path": "BossMod/Modules/Dawntrail/Ultimate/FRU/FRUEnums.cs",
+          "line": 78,
+          "sha": "440840e536c64be3bfa42186340088a8e1be2417"
+        },
+        "component": {
+          "path": "BossMod/Modules/Dawntrail/Ultimate/FRU/P1BoundOfFaith.cs",
+          "line": 10,
+          "sha": "b29b891922ea1a6c137f40b678e6d4a29016814f",
+          "shapeEvidence": "SimpleAOEs literal circle radius 5"
+        },
+        "state": {
+          "path": "BossMod/Modules/Dawntrail/Ultimate/FRU/FRUStates.cs",
+          "sha": "d16a5349e22bb14c8aa7f9398f322bae4a34936b",
+          "proof": [
+            {
+              "line": 159,
+              "method": {
+                "line": 149,
+                "signature": "private void P1TurnOfTheHeavensBoundOfFaith(uint id, float delay)"
+              }
+            },
+            {
+              "line": 162,
+              "method": {
+                "line": 149,
+                "signature": "private void P1TurnOfTheHeavensBoundOfFaith(uint id, float delay)"
+              }
+            },
+            {
+              "line": 170,
+              "method": {
+                "line": 149,
+                "signature": "private void P1TurnOfTheHeavensBoundOfFaith(uint id, float delay)"
+              }
+            },
+            {
+              "line": 174,
+              "method": {
+                "line": 149,
+                "signature": "private void P1TurnOfTheHeavensBoundOfFaith(uint id, float delay)"
+              }
+            }
+          ]
+        },
+        "tag": "7.5.8.36",
+        "commit": "eeefd107636588a7d0918438088d45a226c3495d"
+      },
+      "timeline": {
+        "file": "futures_rewritten.txt",
+        "eventLines": [],
+        "commentLines": [
+          4,
+          271,
+          322
+        ],
+        "phaseContextLines": [
+          271,
+          272,
+          320,
+          321,
+          322,
+          323
+        ],
+        "blobSha": "3d7ac34317b43f3aa33cbc8a6b33044b1942b3cf"
+      }
+    },
+    {
+      "territory": 1238,
+      "fight": "絕伊甸",
+      "phase": "P1",
+      "action": 40153,
+      "hex": "9CD9",
+      "aid": "BrightfireLarge",
+      "label": "P1｜Brightfire（大圈）",
+      "shape": "circle",
+      "radius": 10,
+      "inner": 0,
+      "scope": "direct",
+      "limit": "只畫讀條範圍；不判定擊退前後風險。",
+      "game": {
+        "Cast100ms": 80,
+        "CastType": 2,
+        "EffectRange": 10,
+        "Name": "Brightfire"
+      },
+      "bmr": {
+        "enum": {
+          "path": "BossMod/Modules/Dawntrail/Ultimate/FRU/FRUEnums.cs",
+          "line": 79,
+          "sha": "440840e536c64be3bfa42186340088a8e1be2417"
+        },
+        "component": {
+          "path": "BossMod/Modules/Dawntrail/Ultimate/FRU/P1BoundOfFaith.cs",
+          "line": 11,
+          "sha": "b29b891922ea1a6c137f40b678e6d4a29016814f",
+          "shapeEvidence": "SimpleAOEs literal circle radius 10"
+        },
+        "state": {
+          "path": "BossMod/Modules/Dawntrail/Ultimate/FRU/FRUStates.cs",
+          "sha": "d16a5349e22bb14c8aa7f9398f322bae4a34936b",
+          "proof": [
+            {
+              "line": 163,
+              "method": {
+                "line": 149,
+                "signature": "private void P1TurnOfTheHeavensBoundOfFaith(uint id, float delay)"
+              }
+            },
+            {
+              "line": 164,
+              "method": {
+                "line": 149,
+                "signature": "private void P1TurnOfTheHeavensBoundOfFaith(uint id, float delay)"
+              }
+            },
+            {
+              "line": 172,
+              "method": {
+                "line": 149,
+                "signature": "private void P1TurnOfTheHeavensBoundOfFaith(uint id, float delay)"
+              }
+            },
+            {
+              "line": 175,
+              "method": {
+                "line": 149,
+                "signature": "private void P1TurnOfTheHeavensBoundOfFaith(uint id, float delay)"
+              }
+            }
+          ]
+        },
+        "tag": "7.5.8.36",
+        "commit": "eeefd107636588a7d0918438088d45a226c3495d"
+      },
+      "timeline": {
+        "file": "futures_rewritten.txt",
+        "eventLines": [],
+        "commentLines": [
+          4,
+          272,
+          323
+        ],
+        "phaseContextLines": [
+          271,
+          272,
+          320,
+          321,
+          322,
+          323
+        ],
+        "blobSha": "3d7ac34317b43f3aa33cbc8a6b33044b1942b3cf"
+      }
+    },
+    {
+      "territory": 1238,
+      "fight": "絕伊甸",
+      "phase": "P2",
+      "action": 40202,
+      "hex": "9D0A",
+      "aid": "AxeKick",
+      "label": "P2｜闊斧迴旋踢",
+      "shape": "circle",
+      "radius": 16,
+      "inner": 0,
+      "scope": "direct",
+      "limit": "自體圓形讀條。",
+      "game": {
+        "Cast100ms": 60,
+        "CastType": 2,
+        "EffectRange": 16,
+        "Name": "Axe Kick"
+      },
+      "bmr": {
+        "enum": {
+          "path": "BossMod/Modules/Dawntrail/Ultimate/FRU/FRUEnums.cs",
+          "line": 120,
+          "sha": "440840e536c64be3bfa42186340088a8e1be2417"
+        },
+        "component": {
+          "path": "BossMod/Modules/Dawntrail/Ultimate/FRU/P2DiamondDust.cs",
+          "line": 3,
+          "sha": "8f8321f51458b0cecd735a409807820e84ab8c19",
+          "shapeEvidence": "SimpleAOEs literal circle radius 16"
+        },
+        "state": {
+          "path": "BossMod/Modules/Dawntrail/Ultimate/FRU/FRUStates.cs",
+          "sha": "d16a5349e22bb14c8aa7f9398f322bae4a34936b",
+          "proof": [
+            {
+              "line": 249,
+              "method": {
+                "line": 241,
+                "signature": "private void P2DiamondDust(uint id, float delay)"
+              }
+            },
+            {
+              "line": 256,
+              "method": {
+                "line": 241,
+                "signature": "private void P2DiamondDust(uint id, float delay)"
+              }
+            },
+            {
+              "line": 257,
+              "method": {
+                "line": 241,
+                "signature": "private void P2DiamondDust(uint id, float delay)"
+              }
+            }
+          ]
+        },
+        "tag": "7.5.8.36",
+        "commit": "eeefd107636588a7d0918438088d45a226c3495d"
+      },
+      "timeline": {
+        "file": "futures_rewritten.txt",
+        "eventLines": [
+          75
+        ],
+        "commentLines": [
+          372
+        ],
+        "phaseContextLines": [],
+        "blobSha": "3d7ac34317b43f3aa33cbc8a6b33044b1942b3cf"
+      }
+    },
+    {
+      "territory": 1238,
+      "fight": "絕伊甸",
+      "phase": "P2",
+      "action": 40203,
+      "hex": "9D0B",
+      "aid": "ScytheKick",
+      "label": "P2｜鐮形迴旋踢",
+      "shape": "ring",
+      "radius": 20,
+      "inner": 4,
+      "scope": "direct",
+      "limit": "自體環形讀條。",
+      "game": {
+        "Cast100ms": 60,
+        "CastType": 10,
+        "EffectRange": 20,
+        "Name": "Scythe Kick"
+      },
+      "bmr": {
+        "enum": {
+          "path": "BossMod/Modules/Dawntrail/Ultimate/FRU/FRUEnums.cs",
+          "line": 121,
+          "sha": "440840e536c64be3bfa42186340088a8e1be2417"
+        },
+        "component": {
+          "path": "BossMod/Modules/Dawntrail/Ultimate/FRU/P2DiamondDust.cs",
+          "line": 4,
+          "sha": "8f8321f51458b0cecd735a409807820e84ab8c19",
+          "shapeEvidence": "SimpleAOEs literal donut inner 4, outer 20"
+        },
+        "state": {
+          "path": "BossMod/Modules/Dawntrail/Ultimate/FRU/FRUStates.cs",
+          "sha": "d16a5349e22bb14c8aa7f9398f322bae4a34936b",
+          "proof": [
+            {
+              "line": 250,
+              "method": {
+                "line": 241,
+                "signature": "private void P2DiamondDust(uint id, float delay)"
+              }
+            },
+            {
+              "line": 256,
+              "method": {
+                "line": 241,
+                "signature": "private void P2DiamondDust(uint id, float delay)"
+              }
+            },
+            {
+              "line": 258,
+              "method": {
+                "line": 241,
+                "signature": "private void P2DiamondDust(uint id, float delay)"
+              }
+            },
+            {
+              "line": 315,
+              "method": {
+                "line": 310,
+                "signature": "private void P2MirrorMirror(uint id, float delay)"
+              }
+            },
+            {
+              "line": 316,
+              "method": {
+                "line": 310,
+                "signature": "private void P2MirrorMirror(uint id, float delay)"
+              }
+            }
+          ]
+        },
+        "tag": "7.5.8.36",
+        "commit": "eeefd107636588a7d0918438088d45a226c3495d"
+      },
+      "timeline": {
+        "file": "futures_rewritten.txt",
+        "eventLines": [
+          75,
+          95
+        ],
+        "commentLines": [
+          373
+        ],
+        "phaseContextLines": [],
+        "blobSha": "3d7ac34317b43f3aa33cbc8a6b33044b1942b3cf"
+      }
+    },
+    {
+      "territory": 1238,
+      "fight": "絕伊甸",
+      "phase": "P2",
+      "action": 40200,
+      "hex": "9D08",
+      "aid": "FrigidNeedleCircle",
+      "label": "P2｜冰針（圓形）",
+      "shape": "circle",
+      "radius": 5,
+      "inner": 0,
+      "scope": "direct",
+      "limit": "只畫圓形讀條；十字及擊退時機獨立未實作。",
+      "game": {
+        "Cast100ms": 50,
+        "CastType": 2,
+        "EffectRange": 5,
+        "Name": "Frigid Needle"
+      },
+      "bmr": {
+        "enum": {
+          "path": "BossMod/Modules/Dawntrail/Ultimate/FRU/FRUEnums.cs",
+          "line": 125,
+          "sha": "440840e536c64be3bfa42186340088a8e1be2417"
+        },
+        "component": {
+          "path": "BossMod/Modules/Dawntrail/Ultimate/FRU/P2DiamondDust.cs",
+          "line": 50,
+          "sha": "8f8321f51458b0cecd735a409807820e84ab8c19",
+          "shapeEvidence": "SimpleAOEs literal circle radius 5"
+        },
+        "state": {
+          "path": "BossMod/Modules/Dawntrail/Ultimate/FRU/FRUStates.cs",
+          "sha": "d16a5349e22bb14c8aa7f9398f322bae4a34936b",
+          "proof": [
+            {
+              "line": 268,
+              "method": {
+                "line": 241,
+                "signature": "private void P2DiamondDust(uint id, float delay)"
+              }
+            },
+            {
+              "line": 272,
+              "method": {
+                "line": 241,
+                "signature": "private void P2DiamondDust(uint id, float delay)"
+              }
+            },
+            {
+              "line": 277,
+              "method": {
+                "line": 241,
+                "signature": "private void P2DiamondDust(uint id, float delay)"
+              }
+            },
+            {
+              "line": 279,
+              "method": {
+                "line": 241,
+                "signature": "private void P2DiamondDust(uint id, float delay)"
+              }
+            }
+          ]
+        },
+        "tag": "7.5.8.36",
+        "commit": "eeefd107636588a7d0918438088d45a226c3495d"
+      },
+      "timeline": {
+        "file": "futures_rewritten.txt",
+        "eventLines": [
+          82
+        ],
+        "commentLines": [
+          370
+        ],
+        "phaseContextLines": [],
+        "blobSha": "3d7ac34317b43f3aa33cbc8a6b33044b1942b3cf"
+      }
+    },
+    {
+      "territory": 1238,
+      "fight": "絕伊甸",
+      "phase": "P2",
+      "action": 40205,
+      "hex": "9D0D",
+      "aid": "ReflectedScytheKickRed",
+      "label": "P2｜連鎖反射：鐮形迴旋踢",
+      "shape": "ring",
+      "radius": 20,
+      "inner": 4,
+      "scope": "direct",
+      "limit": "紅色鏡自體環形讀條。",
+      "game": {
+        "Cast100ms": 100,
+        "CastType": 10,
+        "EffectRange": 20,
+        "Name": "Reflected Scythe Kick"
+      },
+      "bmr": {
+        "enum": {
+          "path": "BossMod/Modules/Dawntrail/Ultimate/FRU/FRUEnums.cs",
+          "line": 142,
+          "sha": "440840e536c64be3bfa42186340088a8e1be2417"
+        },
+        "component": {
+          "path": "BossMod/Modules/Dawntrail/Ultimate/FRU/P2MirrorMirror.cs",
+          "line": 74,
+          "sha": "09d23574ee5baf2696d1e8c7b276c4dfa3234f4b",
+          "shapeEvidence": "SimpleAOEs literal donut inner 4, outer 20"
+        },
+        "state": {
+          "path": "BossMod/Modules/Dawntrail/Ultimate/FRU/FRUStates.cs",
+          "sha": "d16a5349e22bb14c8aa7f9398f322bae4a34936b",
+          "proof": [
+            {
+              "line": 320,
+              "method": {
+                "line": 310,
+                "signature": "private void P2MirrorMirror(uint id, float delay)"
+              }
+            },
+            {
+              "line": 321,
+              "method": {
+                "line": 310,
+                "signature": "private void P2MirrorMirror(uint id, float delay)"
+              }
+            },
+            {
+              "line": 322,
+              "method": {
+                "line": 310,
+                "signature": "private void P2MirrorMirror(uint id, float delay)"
+              }
+            }
+          ]
+        },
+        "tag": "7.5.8.36",
+        "commit": "eeefd107636588a7d0918438088d45a226c3495d"
+      },
+      "timeline": {
+        "file": "futures_rewritten.txt",
+        "eventLines": [
+          96
+        ],
+        "commentLines": [
+          375
+        ],
+        "phaseContextLines": [],
+        "blobSha": "3d7ac34317b43f3aa33cbc8a6b33044b1942b3cf"
+      }
+    },
+    {
+      "territory": 968,
+      "fight": "絕龍詩",
+      "phase": "P1",
+      "action": 25307,
+      "hex": "62DB",
+      "aid": "FullDimension",
+      "label": "P1｜全維空間",
+      "shape": "circle",
+      "radius": 6,
+      "inner": 0,
+      "scope": "direct",
+      "limit": "自體圓形讀條；跨階段 EmptyDimension 未納入。",
+      "game": {
+        "Cast100ms": 50,
+        "CastType": 2,
+        "EffectRange": 6,
+        "Name": "Full Dimension"
+      },
+      "bmr": {
+        "enum": {
+          "path": "BossMod/Modules/Endwalker/Ultimate/DSW1/DSW1Enums.cs",
+          "line": 26,
+          "sha": "c95cf12efb0cedcdbafbfd3997d29a9a5ab31fd6"
+        },
+        "component": {
+          "path": "BossMod/Modules/Endwalker/Ultimate/DSW1/DSW1.cs",
+          "line": 4,
+          "sha": "4eec0e7fdedf58a90353b5fb8f852f7fc3f59ee8",
+          "shapeEvidence": "SimpleAOEs literal circle radius 6"
+        },
+        "state": {
+          "path": "BossMod/Modules/Endwalker/Ultimate/DSW1/DSW1States.cs",
+          "sha": "e2089cb6dbef7bcac82f2c858c711c8d1d5f2aae",
+          "proof": [
+            {
+              "line": 142,
+              "method": {
+                "line": 138,
+                "signature": "private void EmptyFullDimension(uint id, float delay)"
+              }
+            },
+            {
+              "line": 146,
+              "method": {
+                "line": 138,
+                "signature": "private void EmptyFullDimension(uint id, float delay)"
+              }
+            }
+          ]
+        },
+        "tag": "7.5.8.36",
+        "commit": "eeefd107636588a7d0918438088d45a226c3495d"
+      },
+      "timeline": {
+        "file": "dragonsongs_reprise_ultimate.txt",
+        "eventLines": [
+          41
+        ],
+        "commentLines": [],
+        "phaseContextLines": [],
+        "blobSha": "5482f8622e29dade633550a8579f45d573eb85b0"
+      }
+    },
+    {
+      "territory": 968,
+      "fight": "絕龍詩",
+      "phase": "P6",
+      "action": 27960,
+      "hex": "6D38",
+      "aid": "SwirlingBlizzard",
+      "label": "P6｜暴雪環",
+      "shape": "ring",
+      "radius": 35,
+      "inner": 20,
+      "scope": "direct",
+      "limit": "自體環形讀條。",
+      "game": {
+        "Cast100ms": 70,
+        "CastType": 10,
+        "EffectRange": 35,
+        "Name": "Swirling Blizzard"
+      },
+      "bmr": {
+        "enum": {
+          "path": "BossMod/Modules/Endwalker/Ultimate/DSW2/DSW2Enums.cs",
+          "line": 248,
+          "sha": "4a996ee72dba9e798c7b64aa22bc48b5caf2ac43"
+        },
+        "component": {
+          "path": "BossMod/Modules/Endwalker/Ultimate/DSW2/DSW2.cs",
+          "line": 43,
+          "sha": "2d6192275c65b1ff1fe7c0db10f72d3e0d6eeaf2",
+          "shapeEvidence": "SimpleAOEs literal donut inner 20, outer 35"
+        },
+        "state": {
+          "path": "BossMod/Modules/Endwalker/Ultimate/DSW2/DSW2States.cs",
+          "sha": "fa077a6f751a4971c1ce46985b0ae51c01eae4ba",
+          "proof": [
+            {
+              "line": 530,
+              "method": {
+                "line": 522,
+                "signature": "private void P6Wyrmsbreath1(uint id, float delay)"
+              }
+            },
+            {
+              "line": 531,
+              "method": {
+                "line": 522,
+                "signature": "private void P6Wyrmsbreath1(uint id, float delay)"
+              }
+            },
+            {
+              "line": 532,
+              "method": {
+                "line": 522,
+                "signature": "private void P6Wyrmsbreath1(uint id, float delay)"
+              }
+            },
+            {
+              "line": 547,
+              "method": {
+                "line": 540,
+                "signature": "private void P6Wyrmsbreath2(uint id, float delay)"
+              }
+            },
+            {
+              "line": 548,
+              "method": {
+                "line": 540,
+                "signature": "private void P6Wyrmsbreath2(uint id, float delay)"
+              }
+            }
+          ]
+        },
+        "tag": "7.5.8.36",
+        "commit": "eeefd107636588a7d0918438088d45a226c3495d"
+      },
+      "timeline": {
+        "file": "dragonsongs_reprise_ultimate.txt",
+        "eventLines": [
+          311,
+          349
+        ],
+        "commentLines": [],
+        "phaseContextLines": [],
+        "blobSha": "5482f8622e29dade633550a8579f45d573eb85b0"
+      }
+    },
+    {
+      "territory": 1122,
+      "fight": "絕歐米茄",
+      "phase": "P6",
+      "action": 31666,
+      "hex": "7BB2",
+      "aid": "CosmoMeteorAOE",
+      "label": "P6｜宇宙流星（引導圈）",
+      "shape": "circle",
+      "radius": 10,
+      "inner": 0,
+      "scope": "direct",
+      "limit": "已觀測的自體 Helper 讀條；不預測引導位置。",
+      "game": {
+        "Cast100ms": 40,
+        "CastType": 2,
+        "EffectRange": 10,
+        "Name": "Cosmo Meteor"
+      },
+      "bmr": {
+        "enum": {
+          "path": "BossMod/Modules/Endwalker/Ultimate/TOP/TOPEnums.cs",
+          "line": 234,
+          "sha": "83ab74b29044bed52ee8348d206f846bbf11791b"
+        },
+        "component": {
+          "path": "BossMod/Modules/Endwalker/Ultimate/TOP/P6CosmoMeteor.cs",
+          "line": 3,
+          "sha": "eac57d43e34c87d2862ccbade2bbfea428e78c4a",
+          "shapeEvidence": "SimpleAOEs literal circle radius 10"
+        },
+        "state": {
+          "path": "BossMod/Modules/Endwalker/Ultimate/TOP/TOPStates.cs",
+          "sha": "1bedb7cdba8f228d69edb7496c188df6ffb4b9a4",
+          "proof": [
+            {
+              "line": 595,
+              "method": {
+                "line": 592,
+                "signature": "private void P6CosmoMeteor(uint id, float delay)"
+              }
+            },
+            {
+              "line": 596,
+              "method": {
+                "line": 592,
+                "signature": "private void P6CosmoMeteor(uint id, float delay)"
+              }
+            },
+            {
+              "line": 597,
+              "method": {
+                "line": 592,
+                "signature": "private void P6CosmoMeteor(uint id, float delay)"
+              }
+            },
+            {
+              "line": 601,
+              "method": {
+                "line": 592,
+                "signature": "private void P6CosmoMeteor(uint id, float delay)"
+              }
+            }
+          ]
+        },
+        "tag": "7.5.8.36",
+        "commit": "eeefd107636588a7d0918438088d45a226c3495d"
+      },
+      "timeline": {
+        "file": "the_omega_protocol.txt",
+        "eventLines": [
+          345
+        ],
+        "commentLines": [],
+        "phaseContextLines": [],
+        "blobSha": "8126e1465e7def193575c5b20fcfc769add32ebd"
+      }
+    },
+    {
+      "territory": 1122,
+      "fight": "絕歐米茄",
+      "phase": "P6",
+      "action": 31663,
+      "hex": "7BAF",
+      "aid": "P6WaveCannonPuddle",
+      "label": "P6｜波動砲（落地讀條圈）",
+      "shape": "circle",
+      "radius": 6,
+      "inner": 0,
+      "scope": "direct",
+      "limit": "已觀測的自體 Helper 讀條；不預測移動或後續。",
+      "game": {
+        "Cast100ms": 30,
+        "CastType": 2,
+        "EffectRange": 6,
+        "Name": "Wave Cannon"
+      },
+      "bmr": {
+        "enum": {
+          "path": "BossMod/Modules/Endwalker/Ultimate/TOP/TOPEnums.cs",
+          "line": 229,
+          "sha": "83ab74b29044bed52ee8348d206f846bbf11791b"
+        },
+        "component": {
+          "path": "BossMod/Modules/Endwalker/Ultimate/TOP/P6WaveCannon.cs",
+          "line": 3,
+          "sha": "339786b44dbf5e30ea42597dee7dd529fac06d6e",
+          "shapeEvidence": "SimpleAOEs literal circle radius 6"
+        },
+        "state": {
+          "path": "BossMod/Modules/Endwalker/Ultimate/TOP/TOPStates.cs",
+          "sha": "1bedb7cdba8f228d69edb7496c188df6ffb4b9a4",
+          "proof": [
+            {
+              "line": 536,
+              "method": {
+                "line": 532,
+                "signature": "private void P6UnlimitedWaveCannon(uint id, float delay)"
+              }
+            },
+            {
+              "line": 537,
+              "method": {
+                "line": 532,
+                "signature": "private void P6UnlimitedWaveCannon(uint id, float delay)"
+              }
+            },
+            {
+              "line": 542,
+              "method": {
+                "line": 532,
+                "signature": "private void P6UnlimitedWaveCannon(uint id, float delay)"
+              }
+            },
+            {
+              "line": 579,
+              "method": {
+                "line": 575,
+                "signature": "private void P6UnlimitedWaveCannonCosmoDive(uint id, float delay)"
+              }
+            },
+            {
+              "line": 580,
+              "method": {
+                "line": 575,
+                "signature": "private void P6UnlimitedWaveCannonCosmoDive(uint id, float delay)"
+              }
+            }
+          ]
+        },
+        "tag": "7.5.8.36",
+        "commit": "eeefd107636588a7d0918438088d45a226c3495d"
+      },
+      "timeline": {
+        "file": "the_omega_protocol.txt",
+        "eventLines": [
+          303,
+          304,
+          305,
+          306,
+          307,
+          308,
+          329,
+          330,
+          331,
+          332,
+          333,
+          334
+        ],
+        "commentLines": [],
+        "phaseContextLines": [],
+        "blobSha": "8126e1465e7def193575c5b20fcfc769add32ebd"
+      }
+    },
+    {
+      "territory": 887,
+      "fight": "絕亞歷山大",
+      "phase": "P2",
+      "action": 18513,
+      "hex": "4851",
+      "aid": "HiddenMinefield",
+      "label": "P2｜隱形地雷散佈（初始讀條圈）",
+      "shape": "circle",
+      "radius": 5,
+      "inner": 0,
+      "scope": "cast-only",
+      "limit": "只畫正在讀條的圈；讀條後隱形地雷位置、引爆、清除不支援。",
+      "game": {
+        "Cast100ms": 30,
+        "CastType": 2,
+        "EffectRange": 5,
+        "Name": "Hidden Minefield"
+      },
+      "bmr": {
+        "enum": {
+          "path": "BossMod/Modules/Shadowbringers/Ultimate/TEA/TEAEnums.cs",
+          "line": 98,
+          "sha": "4c5bc38a3dd4479c6cc39cacd658eb962a14d0e8"
+        },
+        "component": {
+          "path": "BossMod/Modules/Shadowbringers/Ultimate/TEA/P2MissileCommand.cs",
+          "line": 64,
+          "sha": "8871122e7c16113b0b2d3503cd1beff78098300c",
+          "shapeEvidence": "SimpleAOEs literal circle radius 5"
+        },
+        "state": {
+          "path": "BossMod/Modules/Shadowbringers/Ultimate/TEA/TEAStates.cs",
+          "sha": "c1abc228a3f5be6c2e2adc0213f798d911d3f6a3",
+          "proof": [
+            {
+              "line": 318,
+              "method": {
+                "line": 311,
+                "signature": "private void P2MissileCommand(uint id, float delay)"
+              }
+            },
+            {
+              "line": 319,
+              "method": {
+                "line": 311,
+                "signature": "private void P2MissileCommand(uint id, float delay)"
+              }
+            },
+            {
+              "line": 321,
+              "method": {
+                "line": 311,
+                "signature": "private void P2MissileCommand(uint id, float delay)"
+              }
+            },
+            {
+              "line": 337,
+              "method": {
+                "line": 311,
+                "signature": "private void P2MissileCommand(uint id, float delay)"
+              }
+            }
+          ]
+        },
+        "tag": "7.5.8.36",
+        "commit": "eeefd107636588a7d0918438088d45a226c3495d"
+      },
+      "timeline": {
+        "file": "the_epic_of_alexander.txt",
+        "eventLines": [
+          82
+        ],
+        "commentLines": [],
+        "phaseContextLines": [],
+        "blobSha": "30d766d55494761e2384ecd741fa33e5b1d76d53"
+      }
+    },
+    {
+      "territory": 777,
+      "fight": "絕神兵",
+      "phase": "P1",
+      "action": 11078,
+      "hex": "2B46",
+      "aid": "Gigastorm",
+      "label": "P1｜Gigastorm（棘羽讀條圈）",
+      "shape": "circle",
+      "radius": 6.5,
+      "inner": 0,
+      "scope": "direct",
+      "limit": "BMR 固定半徑已納入來源碰撞半徑。只在活著且被標為 hostile 的原生讀條可觀測時繪製；死亡事件本身未實作。",
+      "game": {
+        "Cast100ms": 30,
+        "CastType": 5,
+        "EffectRange": 6,
+        "Name": "Gigastorm"
+      },
+      "bmr": {
+        "enum": {
+          "path": "BossMod/Modules/Stormblood/Ultimate/UWU/UWUEnums.cs",
+          "line": 54,
+          "sha": "9fc8f4265a3719c9adb10592735cde20aab1f2eb"
+        },
+        "component": {
+          "path": "BossMod/Modules/Stormblood/Ultimate/UWU/UWU.cs",
+          "line": 6,
+          "sha": "c6500c3d5105a24c8a9ca0f0fbb66ec7c7d96d52",
+          "shapeEvidence": "SimpleAOEs literal circle radius 6.5"
+        },
+        "state": {
+          "path": "BossMod/Modules/Stormblood/Ultimate/UWU/UWUStates.cs",
+          "sha": "b2868bbb3f2a3f1ff569bf00a448003770e7934a",
+          "proof": [
+            {
+              "line": 16,
+              "method": null
+            }
+          ],
+          "phaseEntry": {
+            "line": 10,
+            "activationLine": 16,
+            "phase": "P1 Garuda"
+          }
+        },
+        "tag": "7.5.8.36",
+        "commit": "eeefd107636588a7d0918438088d45a226c3495d"
+      },
+      "timeline": {
+        "file": "ultima_weapon_ultimate.txt",
+        "eventLines": [],
+        "commentLines": [
+          4
+        ],
+        "phaseContextLines": [
+          16
+        ],
+        "blobSha": "3201398c771397cfdf0c5671022025400f251061"
+      }
+    },
+    {
+      "territory": 733,
+      "fight": "絕巴哈姆特",
+      "phase": "P5",
+      "action": 9968,
+      "hex": "26F0",
+      "aid": "ExaflareFirst",
+      "label": "P5｜百京火光（僅首段讀條圈）",
+      "shape": "circle",
+      "radius": 6,
+      "inner": 0,
+      "scope": "cast-only",
+      "limit": "僅 Helper 首次讀條的自體半徑6；後續移動範圍、方向、節奏及路徑未實作。",
+      "game": {
+        "Cast100ms": 40,
+        "CastType": 2,
+        "EffectRange": 6,
+        "Name": "Exaflare"
+      },
+      "bmr": {
+        "enum": {
+          "path": "BossMod/Modules/Stormblood/Ultimate/UCOB/UCOBEnums.cs",
+          "line": 112,
+          "sha": "c85fd69eddda3f3f61e85afa9da83e78130e3329"
+        },
+        "component": {
+          "path": "BossMod/Modules/Stormblood/Ultimate/UCOB/P5Exaflare.cs",
+          "line": 3,
+          "sha": "839cd1a03a33ecb6f9469bcd55bbb85b6e742773",
+          "shapeEvidence": "Exaflare module radius 6; OnCastStarted tracks first center at caster.Position (later motion excluded)",
+          "additionalLines": [
+            7,
+            8,
+            9,
+            10,
+            14,
+            24
+          ]
+        },
+        "state": {
+          "path": "BossMod/Modules/Stormblood/Ultimate/UCOB/UCOBStates.cs",
+          "sha": "9f42d3a60d7e47d8c36cc34192e23e9f39131f4a",
+          "proof": [
+            {
+              "line": 944,
+              "method": {
+                "line": 944,
+                "signature": "private void P5Exaflare(uint id, float delay)"
+              }
+            },
+            {
+              "line": 947,
+              "method": {
+                "line": 944,
+                "signature": "private void P5Exaflare(uint id, float delay)"
+              }
+            }
+          ]
+        },
+        "base": {
+          "path": "BossMod/Encounters/Components/Exaflare.cs",
+          "sha": "52489f6d3fdaaf47a4191f60ce91a6becd3501fb",
+          "line": 29
+        },
+        "tag": "7.5.8.36",
+        "commit": "eeefd107636588a7d0918438088d45a226c3495d"
+      },
+      "timeline": {
+        "file": "unending_coil_ultimate.txt",
+        "eventLines": [],
+        "commentLines": [
+          3,
+          638
+        ],
+        "phaseContextLines": [
+          542,
+          545,
+          548,
+          551
+        ],
+        "blobSha": "aa442d7b1beab552bf98580d6d66b1c0431dd8a0"
+      }
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "Schema": 1,
+  "Territory": 777,
+  "Name": "絕神兵",
+  "Rules": [
+    {
+      "Territory": 777,
+      "Action": 11078,
+      "Shape": 0,
+      "Radius": 6.5,
+      "Inner": 0,
+      "Angle": 90,
+      "Width": 6,
+      "Length": 15,
+      "Enabled": false,
+      "Label": "P1｜Gigastorm（棘羽讀條圈）",
+      "Module": "絕神兵",
+      "Color": 4284982527,
+      "Anchor": 0,
+      "FixedX": 0,
+      "FixedY": 0,
+      "FixedZ": 0,
+      "Heading": 0,
+      "Delay": 0,
+      "Duration": 0
+    }
+  ]
+}

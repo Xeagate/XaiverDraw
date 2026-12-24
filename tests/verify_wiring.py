@@ -18,4 +18,9 @@ for tab in ["模組 Modules","快速繪圖 Quick Draw","即時戰場 Live Map","
 assert [s.index(tab) for tab in ["模組 Modules","快速繪圖 Quick Draw","即時戰場 Live Map","戰鬥記錄 Fight Log","圖形資料庫 Library"]] == sorted(s.index(tab) for tab in ["模組 Modules","快速繪圖 Quick Draw","即時戰場 Live Map","戰鬥記錄 Fight Log","圖形資料庫 Library"])
 for token in ["oldVersion<2", "ModuleLibrary.TryImport", "m.Rules.Select(r=>r with{Enabled=false})","config.DisabledModules.Add(key2)", "npc.CastTargetObjectId","objects.SearchById", "frames.Reset()","client.MapIdChanged+=MapChanged","client.MapIdChanged-=MapChanged","data.GetExcelSheet<Map>()","MapUtil.WorldToMap(","textures.GetFromGame(path)","mapRecording.Capture(","member.GameObject","texture.TryGetWrap(","mapRecording.Clear()"]:
     assert token in s,token
-print('PASS actual entry-point wiring source audit, module migration/import gate, observed target and read-only API boundary')
+for token in ["首頁 Home","DrawHome()","fight.Update(","DrawFightLog()","DrawObservedLibrary()","DrawActorPanel()","FightRecorder.ExportText(filtered)","FightRecorder.ExportJson(filtered)","ConditionFlag.BoundByDuty","bc.StatusList","ch.ClassJob.RowId","GetFromManifestResource","fight.Clear()"]:
+    assert token in s,token
+for token in ["UltimateCatalog.Load()","ultimate.Active(client.TerritoryType,config.Enabled,config.EnabledUltimateDuties,config.EnabledUltimateRules)","ultimateFrames.Draw(active && config.Enabled","config.EnabledUltimateDuties","config.EnabledUltimateRules","phase.Rules.Count==0","UltimateCatalog.Partial.Contains","Save();"]:
+    assert token in s,token
+assert "member.Name" not in s and "ContentId" not in s and "obj.Name" not in s
+print('PASS actual entry-point wiring, module gates, observed map/fight source and anonymized local export boundary')
