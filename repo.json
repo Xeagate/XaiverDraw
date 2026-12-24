@@ -3,8 +3,8 @@
     "Author": "Xaiver",
     "Name": "Xaiver Draw",
     "InternalName": "XaiverDraw",
-    "AssemblyVersion": "0.1.8.0",
-    "Description": "新增與 Rotation 同系列的14款液態玻璃主題與28種晝夜色彩，保留原主題設定、正常首頁字級及七絕47條規則；實機外觀待驗。",
+    "AssemblyVersion": "0.1.9.0",
+    "Description": "絕巴哈新增液體地獄、超新星、大地搖撼三個實際觀察地面危害；七絕50規則、絕巴哈7項，尚非全機制。保留14液態玻璃主題，實機待驗。",
     "ApplicableVersion": "any",
     "RepoUrl": "https://github.com/Xeagate/XaiverDraw",
     "Tags": [
@@ -16,12 +16,12 @@
     "LoadSync": false,
     "CanUnloadAsync": false,
     "LoadPriority": 0,
-    "IconUrl": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.8.0/icon.png",
+    "IconUrl": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.9.0/icon.png",
     "Punchline": "繁中自訂戰鬥讀條輪廓預覽",
     "AcceptsFeedback": true,
-    "DownloadLinkInstall": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.8.0/XaiverDraw.zip",
-    "DownloadLinkUpdate": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.8.0/XaiverDraw.zip",
-    "LastUpdate": 1798089591,
+    "DownloadLinkInstall": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.9.0/XaiverDraw.zip",
+    "DownloadLinkUpdate": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.9.0/XaiverDraw.zip",
+    "LastUpdate": 1798089801,
     "IsHide": false,
     "IsTestingExclusive": false
   }

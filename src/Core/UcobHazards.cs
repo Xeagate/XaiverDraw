@@ -1,0 +1,47 @@
+using System.Numerics;
+namespace XaiverDraw.Core;
+
+// Built-in immutable catalog, separate from cast IDs and custom import rules.
+public sealed record UcobHazard(uint Oid,string Phases,string Name,float Radius)
+{
+    public string Key=>$"733:event:{Oid:X}";
+}
+public sealed record UcobEventSample(uint Territory,ulong Id,uint Oid,bool EventObject,Vector3 Center,
+    ulong NativeId,uint NativeOid,bool NativeEventObject,byte EventState,
+    ulong ReId,uint ReOid,bool ReEventObject,Vector3 ReCenter,byte ReEventState,bool NativeStable);
+public static class UcobHazards
+{
+    public const uint Territory=733;
+    public const int MaxObjects=64;
+    public static IReadOnlyList<UcobHazard> Catalog {get;}=Array.AsReadOnly(new UcobHazard[]{
+        new(0x1E88FE,"P1／P3／P4 共用","液體地獄（已生成地面危害）",6),
+        new(0x1E91C1,"P2／P3 共用","超新星（已生成地面危害）",5),
+        new(0x1E9663,"P3","大地搖撼（已生成地面危害）",4)
+    });
+    public static IEnumerable<UcobHazard> ForPhase(string phase)=>Catalog.Where(h=>h.Phases.Split('／').Any(p=>StringComparer.Ordinal.Equals(p.Split(' ')[0],phase)));
+    public static IEnumerable<UcobHazard> Active(bool enabled,uint zone,bool inDuty,bool inCombat,IEnumerable<uint> duties,IEnumerable<string> keys)
+    {
+        if(!enabled||zone!=Territory||!inDuty||!inCombat||!duties.Contains(Territory))return [];
+        var set=keys.ToHashSet(StringComparer.Ordinal);
+        return Catalog.Where(h=>set.Contains(h.Key));
+    }
+    public static IReadOnlyList<StyledSegment> Frame(bool enabled,uint zone,IEnumerable<UcobHazard> rules,IEnumerable<UcobEventSample> samples)
+    {
+        if(!enabled||zone!=Territory)return [];
+        var selected=rules.Where(Catalog.Contains).Distinct().ToDictionary(h=>h.Oid);
+        var observed=samples.Take(MaxObjects).ToArray();
+        var unique=observed.GroupBy(s=>s.Id).Where(g=>g.Count()==1).Select(g=>g.Single());
+        var result=new List<StyledSegment>();
+        foreach(var s in unique)
+        {
+            if(s.Territory!=zone||s.Id==0||!selected.TryGetValue(s.Oid,out var rule)||
+                !s.EventObject||!s.NativeEventObject||!s.ReEventObject||!s.NativeStable||
+                s.NativeId!=s.Id||s.ReId!=s.Id||s.NativeOid!=s.Oid||s.ReOid!=s.Oid||
+                !DrawEngine.IsFinite(s.Center)||s.Center!=s.ReCenter||s.EventState==7||s.ReEventState!=s.EventState)continue;
+            // A fresh snapshot every draw, no retained actors, no predictive spawns or paths.
+            var shape=new Rule(Territory,1,Shape.Circle,Radius:rule.Radius,Color:0xFF67A4FF);
+            result.AddRange(DrawEngine.Geometry(shape,s.Center,0).Select(x=>new StyledSegment(x,shape.Color)));
+        }
+        return result;
+    }
+}

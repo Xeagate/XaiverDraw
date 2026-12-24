@@ -48,7 +48,7 @@ assert "Independent map-only enumeration" in s and "obj is IPlayerCharacter" in 
 assert 'ActorKind.OtherPlayer,$"附近玩家' in s and "ActorKind.FriendlyNpc" in s
 assert "MapRecording.Visible(marker,showParty,showHostile,showNearbyPlayers,showFriendlyNpc,showDead)" in s
 assert "mapView.Fit(markers.Where(MapMarkerVisible),size)" in s
-assert s.count("unsafe ")==1 and "unsafe NativeCastGeometry? ReadTypedNativeCast" in s
+assert s.count("unsafe ")==2 and "unsafe NativeCastGeometry? ReadTypedNativeCast" in s
 assert "chr->GetCastInfo()" in s and "chr->CastRotation" in s and "native->TargetId" in s
 assert "native->TargetLocation" not in s and "nativeCasts.Invalidate(snapshot)" in s
 assert "nativeActions.Contains(snapshot.Action)" in s and "nativeCasts.BeginFrame(needsNative" in s
@@ -57,3 +57,12 @@ assert "MapNpcAlias(npc,ActorKind.Hostile)" in s and "if(obj is IPlayerCharacter
 home=s.split("void DrawHome()",1)[1].split("void DrawActorPanel()",1)[0]
 assert "BeginChild(" not in home and "MatchChildReadingScale" not in home and "TextWrapped(entry.detail)" in home
 print('PASS actual entry-point wiring, module gates, observed map/fight source and anonymized local export boundary')
+assert 'static unsafe UcobEventSample? ReadUcobEvent' in s
+body=s.split('static unsafe UcobEventSample? ReadUcobEvent',1)[1].split('static string PlayerAlias',1)[0]
+assert '(NativeGameObject*)address' in body and body.count('native->EventState')==3
+assert 'native->GetGameObjectId()' in body and 'native->BaseId' in body and 'ev.Position==center' in body
+import re
+assert not re.search(r'->\w+\s*=(?!=)',body)
+assert 'objects.EventObjects' in s and 'UcobHazards.Active(active&&config.Enabled&&ultimate.Error is null' in s
+assert 'config.EnabledUcobHazards' in s and 'Concat(hazardLines)' in s
+print('PASS exact scoped read-only event object boundary, no write/hook')

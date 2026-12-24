@@ -8,6 +8,7 @@ using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.ClientState.Objects.Enums;
 using Dalamud.Game.ClientState.Objects.Types;
 using Dalamud.Game.ClientState.Objects.SubKinds;
+using NativeGameObject=FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
 using NativeCharacter=FFXIVClientStructs.FFXIV.Client.Game.Character.Character;
 using Dalamud.Game.Command;
 using Dalamud.Plugin;
@@ -21,6 +22,7 @@ public sealed class Config : IPluginConfiguration
     public List<ModuleKey> DisabledModules { get; set; }=[];
     public List<uint> EnabledUltimateDuties {get;set;}=[];
     public List<string> EnabledUltimateRules {get;set;}=[];
+    public List<string> EnabledUcobHazards {get;set;}=[];
     public bool Enabled { get; set; }
     public List<Rule> Rules { get; set; } = [];
     public List<ManualShape> Manual { get; set; } = [];
@@ -101,6 +103,7 @@ public sealed class Plugin : IDalamudPlugin
         glass=GlassCatalog.Resolve(config.GlassFamily,config.GlassDay,config.GlassDensity);config.ReadingScale=ReadingLayout.Scale(config.ReadingScale);
         config.EnabledUltimateDuties=(config.EnabledUltimateDuties??[]).Where(id=>ultimate.Fights.Any(f=>f.Territory==id)).Distinct().ToList();
         config.EnabledUltimateRules=(config.EnabledUltimateRules??[]).Where(key=>ultimate.Fights.SelectMany(f=>f.Rules).Any(r=>UltimateCatalog.Key(r)==key)).Distinct().ToList();
+        config.EnabledUcobHazards=(config.EnabledUcobHazards??[]).Where(key=>UcobHazards.Catalog.Any(h=>h.Key==key)).Distinct().ToList();
         config.DisabledModules=(config.DisabledModules??[]).Where(k=>k is not null && k.Territory>0 && k.Name is {Length:>0 and <=48}).Distinct().Take(256).ToList();
         config.Rules=(config.Rules ?? []).Where(r=>r is not null).Select(r=>oldVersion<2?r with{Module="自訂",Label=r.Label??"",Color=RuleColor}:r).Where(r=>r.Valid).Take(DrawEngine.MaxRules).Distinct().ToList();
         config.Manual=(config.Manual ?? []).Where(s=>s is not null && s.Valid).Select(s=>oldVersion<2?s with{Geometry=s.Geometry with{Color=ManualColor}}:s).Take(Arena.MaxManual).ToList();
@@ -198,7 +201,21 @@ public sealed class Plugin : IDalamudPlugin
         var manualFacing=anchor?.Facing??facing;
         var customLines=frames.Draw(active && config.Enabled,client.TerritoryType,enabledRules,actors,center,facing,elapsed.Elapsed.TotalSeconds);
         var builtinLines=ultimateFrames.Draw(active && config.Enabled,client.TerritoryType,builtinRules,actors,center,facing,elapsed.Elapsed.TotalSeconds);
-        var ruleLines=customLines.Concat(builtinLines).Take(DrawEngine.MaxSegments).ToArray();
+        bool inDuty=condition[ConditionFlag.BoundByDuty]||condition[ConditionFlag.BoundByDuty56]||condition[ConditionFlag.BoundByDuty95];
+        var hazardRules=UcobHazards.Active(active&&config.Enabled&&ultimate.Error is null,client.TerritoryType,inDuty,
+            condition[ConditionFlag.InCombat],config.EnabledUltimateDuties,config.EnabledUcobHazards).ToArray();
+        var hazardSamples=new List<UcobEventSample>();
+        if(hazardRules.Length>0)
+        {
+            foreach(var obj in objects.EventObjects)
+            {
+                if(hazardSamples.Count>=UcobHazards.MaxObjects)break;
+                if(obj is not IEventObj ev||!hazardRules.Any(h=>h.Oid==ev.BaseId))continue;
+                try{if(ReadUcobEvent(ev,client.TerritoryType) is {} sample)hazardSamples.Add(sample);}catch(Exception){}
+            }
+        }
+        var hazardLines=UcobHazards.Frame(hazardRules.Length>0,client.TerritoryType,hazardRules,hazardSamples);
+        var ruleLines=customLines.Concat(builtinLines).Concat(hazardLines).Take(DrawEngine.MaxSegments).ToArray();
         var manualLines=ManualLines(config.Manual,manualCenter,manualFacing);
         var draftLines=preview?ManualLines([manualDraftActive?ManualDraft():manualDraft],manualCenter,manualFacing):[];
         var currentMap=new MapIdentity(client.TerritoryType,client.MapId);
@@ -245,6 +262,30 @@ public sealed class Plugin : IDalamudPlugin
             Math.Abs(reTotal-snapshot.Total)>.05f||Math.Abs(reBase-publicBase)>.05f||
             (target is not null&&(target.GameObjectId!=snapshot.TargetId||target.Position!=snapshot.TargetCenter)))return null;
         return nativeCasts.Observe(sample);
+    }
+
+    // Typed API15 GameObject.EventState; only allowlisted observed event objects, no offsets or writes.
+    static unsafe UcobEventSample? ReadUcobEvent(IEventObj ev,uint zone)
+    {
+        var address=ev.Address;var id=ev.GameObjectId;var oid=ev.BaseId;var center=ev.Position;
+        bool kind=ev.ObjectKind==ObjectKind.EventObj;
+        if(address==nint.Zero||id==0||!kind||zone!=UcobHazards.Territory||!DrawEngine.IsFinite(center)||
+            !UcobHazards.Catalog.Any(h=>h.Oid==oid))return null;
+        var native=(NativeGameObject*)address;
+        var nativeId=(ulong)native->GetGameObjectId();
+        var nativeOid=native->BaseId;
+        bool nativeKind=(byte)native->ObjectKind==(byte)ObjectKind.EventObj;
+        var state=native->EventState;
+        var nativePosition=native->Position;
+        var nativeCenter=new Vector3(nativePosition.X,nativePosition.Y,nativePosition.Z);
+        if(nativeCenter!=center)return null;
+        if(ev.Address!=address||ev.GameObjectId!=id||ev.BaseId!=oid||ev.ObjectKind!=ObjectKind.EventObj||ev.Position!=center)return null;
+        var reState=native->EventState;
+        bool stable=(ulong)native->GetGameObjectId()==nativeId&&native->BaseId==nativeOid&&
+            (byte)native->ObjectKind==(byte)ObjectKind.EventObj&&native->EventState==reState&&
+            native->Position==nativePosition&&ev.Address==address&&ev.GameObjectId==id&&ev.BaseId==oid&&ev.Position==center&&ev.ObjectKind==ObjectKind.EventObj;
+        return new(zone,id,oid,kind,center,nativeId,nativeOid,nativeKind,state,ev.GameObjectId,ev.BaseId,
+            ev.ObjectKind==ObjectKind.EventObj,ev.Position,reState,stable);
     }
 
     static string PlayerAlias(IGameObject actor,bool self,int slot)
@@ -547,7 +588,7 @@ public sealed class Plugin : IDalamudPlugin
             ImGui.Image(wrap.Handle,new Vector2(64,64));FlowNext(22);
         }
         ImGui.BeginGroup();
-        ImGui.TextWrapped("v0.1.8.0｜機制視覺化工作台");
+        ImGui.TextWrapped("v0.1.9.0｜機制視覺化工作台");
         ImGui.TextWrapped($"主題：{Palette.Name}");
         ImGui.TextWrapped("本機觀察與自訂機制預覽");
         ImGui.EndGroup();
@@ -809,7 +850,7 @@ public sealed class Plugin : IDalamudPlugin
     void DrawModules()
     {
         Section("內建絕本｜7 場");
-        ImGui.TextWrapped("47 個已驗證來源的讀條幾何（15 既有、32 需原生讀條證明），不是完整機制。每場總開關和個別規則預設皆關閉，階段僅整理，非自動階段偵測。");
+        ImGui.TextWrapped("47 個已驗證來源的讀條幾何（15 既有、32 需原生讀條證明）及絕巴哈姆特 3 個已生成地面危害，不是完整機制。每場總開關和個別規則預設皆關閉，階段僅整理，非自動階段偵測。");
         if(ultimate.Error is {} error)ImGui.TextWrapped(error);
         foreach(var fight in ultimate.Fights)
         {
@@ -821,14 +862,19 @@ public sealed class Plugin : IDalamudPlugin
                 Save();
             }
             FlowNext();
-            if(ImGui.TreeNode($"{fight.Name}（{fight.Code}）｜{fight.Rules.Count()} 個讀條範圍"))
+            var ucob=fight.Territory==UcobHazards.Territory;
+            var fightSummary=ucob?$"{fight.Rules.Count()} 個讀條＋{UcobHazards.Catalog.Count} 個地面規則":$"{fight.Rules.Count()} 個讀條範圍";
+            if(ImGui.TreeNode($"{fight.Name}（{fight.Code}）｜{fightSummary}"))
             {
                 foreach(var phase in fight.Phases)
                 {
                     ImGui.PushID(phase.Name);
-                    if(ImGui.TreeNode($"{phase.Name}｜{(phase.Rules.Count==0?"尚未實作":$"{phase.Rules.Count} 個讀條範圍")}"))
+                    var phaseHazards=ucob?UcobHazards.ForPhase(phase.Name).ToArray():[];
+                    var phaseSummary=phaseHazards.Length>0?$"{phase.Rules.Count} 個讀條＋{phaseHazards.Length} 個地面（共用另列）":phase.Rules.Count==0?"尚未實作":$"{phase.Rules.Count} 個讀條範圍";
+                    if(ImGui.TreeNode($"{phase.Name}｜{phaseSummary}"))
                     {
-                        if(phase.Rules.Count==0)ColoredWrap(Palette.Color(Palette.Muted),"此階段目前沒有可靠可用的規則。");
+                        if(phase.Rules.Count==0)ColoredWrap(Palette.Color(Palette.Muted),phaseHazards.Length>0?"無獨立讀條規則；地面危害另列。":"此階段目前沒有可靠可用的規則。");
+                        foreach(var h in phaseHazards)ColoredWrap(Palette.Color(Palette.Muted),$"{h.Name}：下方地面規則統一開關；不做階段辨識。");
                         foreach(var r in phase.Rules)
                         {
                             var key=UltimateCatalog.Key(r);ImGui.PushID(key);
@@ -844,6 +890,19 @@ public sealed class Plugin : IDalamudPlugin
                         ImGui.TreePop();
                     }
                     ImGui.PopID();
+                }
+                if(fight.Territory==UcobHazards.Territory&&ImGui.TreeNode("已生成地面危害｜3 項（共用階段另標）"))
+                {
+                    foreach(var h in UcobHazards.Catalog)
+                    {
+                        ImGui.PushID(h.Key);
+                        bool on=config.EnabledUcobHazards.Contains(h.Key);
+                        if(ImGui.Checkbox("##event-hazard",ref on)){if(on)config.EnabledUcobHazards.Add(h.Key);else config.EnabledUcobHazards.Remove(h.Key);Save();}
+                        FlowNext();ImGui.TextWrapped($"{h.Phases}｜{h.Name}　半徑 {h.Radius} yalms");
+                        ColoredWrap(Palette.Color(Palette.Muted),"僅目前存在且狀態一致的地面物件，不預測生成動作、路徑或下一次攻擊。");
+                        ImGui.PopID();
+                    }
+                    ImGui.TreePop();
                 }
                 ImGui.TreePop();
             }
