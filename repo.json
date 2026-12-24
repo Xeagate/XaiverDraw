@@ -3,8 +3,8 @@
     "Author": "Xaiver",
     "Name": "Xaiver Draw",
     "InternalName": "XaiverDraw",
-    "AssemblyVersion": "0.1.16.0",
-    "Description": "首頁六張工作區卡片：名稱字級提高 32%，說明提高 22%，獨立換行與圖示間距，液態玻璃及原本功能保留；實機外觀待驗。",
+    "AssemblyVersion": "0.1.17.0",
+    "Description": "本機 Splatoon NPC 精確比對、圓扇形偏移與回放微調；原生 ID 需錄製證據才能停用另存，按五絕列候選及未支援數量，未逐招實機驗證。",
     "ApplicableVersion": "any",
     "RepoUrl": "https://github.com/Xeagate/XaiverDraw",
     "Tags": [
@@ -16,12 +16,12 @@
     "LoadSync": false,
     "CanUnloadAsync": false,
     "LoadPriority": 0,
-    "IconUrl": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.16.0/icon.png",
+    "IconUrl": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.17.0/icon.png",
     "Punchline": "繁中自訂戰鬥讀條輪廓預覽",
     "AcceptsFeedback": true,
-    "DownloadLinkInstall": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.16.0/XaiverDraw.zip",
-    "DownloadLinkUpdate": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.16.0/XaiverDraw.zip",
-    "LastUpdate": 1798126694,
+    "DownloadLinkInstall": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.17.0/XaiverDraw.zip",
+    "DownloadLinkUpdate": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.17.0/XaiverDraw.zip",
+    "LastUpdate": 1798133616,
     "IsHide": false,
     "IsTestingExclusive": false
   }
