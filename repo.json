@@ -3,8 +3,8 @@
     "Author": "Xaiver",
     "Name": "Xaiver Draw",
     "InternalName": "XaiverDraw",
-    "AssemblyVersion": "0.1.1.0",
-    "Description": "繁中五分頁：即時俯視圖、快速繪圖、形狀管理、讀條觀察與自訂規則；僅視覺提示，實機投影待驗。",
+    "AssemblyVersion": "0.1.2.0",
+    "Description": "五大繁中工作區，副本模組、八種幾何圖形、顏色、定位計時、自訂規則與安全分享碼；實機投影待驗。",
     "ApplicableVersion": "any",
     "RepoUrl": "https://github.com/Xeagate/XaiverDraw",
     "Tags": [
@@ -16,12 +16,12 @@
     "LoadSync": false,
     "CanUnloadAsync": false,
     "LoadPriority": 0,
-    "IconUrl": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.1.0/icon.png",
+    "IconUrl": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.2.0/icon.png",
     "Punchline": "繁中自訂戰鬥讀條輪廓預覽",
     "AcceptsFeedback": true,
-    "DownloadLinkInstall": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.1.0/XaiverDraw.zip",
-    "DownloadLinkUpdate": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.1.0/XaiverDraw.zip",
-    "LastUpdate": 1798085563,
+    "DownloadLinkInstall": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.2.0/XaiverDraw.zip",
+    "DownloadLinkUpdate": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.2.0/XaiverDraw.zip",
+    "LastUpdate": 1798085966,
     "IsHide": false,
     "IsTestingExclusive": false
   }

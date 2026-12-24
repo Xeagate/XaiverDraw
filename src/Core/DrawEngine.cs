@@ -1,18 +1,23 @@
 using System.Numerics;
+using System.Text.Json.Serialization;
 
 namespace XaiverDraw.Core;
-public enum Shape { Circle, Ring, Cone, Rectangle }
+public enum Shape { Circle, Ring, Cone, Rectangle, Line, Tower, Laser, Knockback }
+public enum Anchor { Caster, Local, ObservedTarget, Fixed }
 public sealed record Rule(uint Territory, uint Action, Shape Shape, float Radius = 10, float Inner = 5,
-    float Angle = 90, float Width = 6, float Length = 15, bool Enabled = true, string Label = "")
+    float Angle = 90, float Width = 6, float Length = 15, bool Enabled = true, string Label = "", string Module = "自訂", uint Color = 0xFF67A4FF,
+    Anchor Anchor = Anchor.Caster, float FixedX=0,float FixedY=0,float FixedZ=0,float Heading=0, float Delay=0,float Duration=0)
 {
-    public bool Valid => Territory is > 0 and <= int.MaxValue && Action is > 0 and <= int.MaxValue && GeometryValid;
-    public bool GeometryValid => Enum.IsDefined(Shape) && Finite(Radius, .5f, 100) &&
+    [JsonIgnore] public bool Valid => Territory is > 0 and <= int.MaxValue && Action is > 0 and <= int.MaxValue && GeometryValid && Module is { Length: >0 and <=48 } && Label is { Length: <=48 } &&
+        Enum.IsDefined(Anchor) && Finite(FixedX,-10000,10000) && Finite(FixedY,-10000,10000) && Finite(FixedZ,-10000,10000) &&
+        Finite(Heading,-360,360) && Finite(Delay,0,30) && Finite(Duration,0,30) && (Delay==0 || Duration>0);
+    [JsonIgnore] public bool GeometryValid => Enum.IsDefined(Shape) && Finite(Radius, .5f, 100) &&
         Finite(Inner, 0, 100) && (Shape != Shape.Ring || Inner >= .5f && Inner < Radius) &&
         Finite(Angle, 1, 360) && Finite(Width, .5f, 100) && Finite(Length, .5f, 100);
     static bool Finite(float x, float min, float max) => float.IsFinite(x) && x >= min && x <= max;
 }
 public record Cast(uint Territory, uint Action, ulong ObjectId, bool Enemy, bool Casting, bool NativeAction,
-    Vector3 Center, float Facing, float Current, float Total);
+    Vector3 Center, float Facing, float Current, float Total, Vector3? TargetCenter=null,float? TargetFacing=null);
 public record Segment(Vector3 A, Vector3 B);
 public static class DrawEngine
 {
@@ -43,8 +48,24 @@ public static class DrawEngine
                 if(r.Angle<360) { lines.Add(new(P(0,0),At(r.Radius,-span/2))); lines.Add(new(P(0,0),At(r.Radius,span/2))); }
                 break;
             case Shape.Rectangle:
+            case Shape.Laser:
                 var corners = new[]{P(-r.Width/2,0),P(r.Width/2,0),P(r.Width/2,r.Length),P(-r.Width/2,r.Length)};
                 for(int i=0;i<4;i++) lines.Add(new(corners[i],corners[(i+1)%4]));
+                if(r.Shape==Shape.Laser) lines.Add(new(P(0,0),P(0,r.Length)));
+                break;
+            case Shape.Line: lines.Add(new(P(0,0),P(0,r.Length))); break;
+            case Shape.Tower:
+                Arc(r.Radius,0,MathF.Tau,64); lines.Add(new(P(-r.Radius/2,0),P(r.Radius/2,0)));
+                lines.Add(new(P(0,-r.Radius/2),P(0,r.Radius/2))); break;
+            case Shape.Knockback:
+                Arc(r.Radius,0,MathF.Tau,64);
+                // Outward arrows are directional illustrations, not a predicted endpoint.
+                for(int i=0;i<8;i++) {
+                    float a=MathF.Tau*i/8; var tip=At(r.Radius+r.Length,a);
+                    lines.Add(new(At(r.Radius,a),tip));
+                    lines.Add(new(tip,At(r.Radius+r.Length-Math.Min(r.Length/3,3),a-.12f)));
+                    lines.Add(new(tip,At(r.Radius+r.Length-Math.Min(r.Length/3,3),a+.12f)));
+                }
                 break;
         }
         return lines;

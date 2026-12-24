@@ -12,7 +12,8 @@ using XaiverDraw.Core;
 namespace XaiverDraw;
 public sealed class Config : IPluginConfiguration
 {
-    public int Version { get; set; } = 1;
+    public int Version { get; set; } = 2;
+    public List<ModuleKey> DisabledModules { get; set; }=[];
     public bool Enabled { get; set; }
     public List<Rule> Rules { get; set; } = [];
     public List<ManualShape> Manual { get; set; } = [];
@@ -28,22 +29,32 @@ public sealed class Plugin : IDalamudPlugin
     readonly ICondition condition;
     readonly Config config;
     readonly ObservationBuffer observation=new();
-    bool window, preview, manualWorld, record, disposed, toRules, manualDraftActive;
+    readonly RuleFrames frames=new();
+    readonly System.Diagnostics.Stopwatch elapsed=System.Diagnostics.Stopwatch.StartNew();
+    bool window, preview, manualWorld, record, disposed, toRules, manualDraftActive, quickManual;
+    string moduleName="自訂",shareText="";
+    int anchorType;
+    float fixedX,fixedY,fixedZ,ruleHeading,delay,duration;
+    Vector4 color=new(1,.64f,.4f,1);
+    ModuleKey? shareModule;
     Rule ruleDraft=new(0,0,Shape.Circle);
     ManualShape manualDraft=new("",new(0,0,Shape.Circle));
     int territory, action, shape, editRule=-1, editManual=-1;
     float radius=10, inner=5, angle=90, width=6, length=15, dx, dz, heading;
     string label="", message="";
     ulong selected;
-    static readonly string[] Shapes=["圓形","圓環","扇形","長方形"];
+    static readonly string[] Shapes=["圓形","圓環","扇形","長方形","線段","塔形標記","雷射示意","擊退方向示意"];
+    static readonly string[] Anchors=["施法者","自己","已觀察讀條目標","固定世界座標"];
     const uint RuleColor=0xFF67A4FF, PreviewColor=0xFFE4D77A, ManualColor=0xFFFFA875;
     public Plugin(IDalamudPluginInterface pi, IClientState client, IObjectTable objects, IGameGui gui, ICommandManager commands, ICondition condition)
     {
         this.pi=pi; this.client=client; this.objects=objects; this.gui=gui; this.commands=commands; this.condition=condition;
         config=pi.GetPluginConfig() as Config ?? new();
-        config.Version=1;
-        config.Rules=(config.Rules ?? []).Where(r=>r is not null && r.Valid).Take(DrawEngine.MaxRules).Distinct().ToList();
-        config.Manual=(config.Manual ?? []).Where(s=>s is not null && s.Valid).Take(Arena.MaxManual).ToList();
+        var oldVersion=config.Version;
+        config.Version=2;
+        config.DisabledModules=(config.DisabledModules??[]).Where(k=>k is not null && k.Territory>0 && k.Name is {Length:>0 and <=48}).Distinct().Take(256).ToList();
+        config.Rules=(config.Rules ?? []).Where(r=>r is not null).Select(r=>oldVersion<2?r with{Module="自訂",Label=r.Label??"",Color=RuleColor}:r).Where(r=>r.Valid).Take(DrawEngine.MaxRules).Distinct().ToList();
+        config.Manual=(config.Manual ?? []).Where(s=>s is not null && s.Valid).Select(s=>oldVersion<2?s with{Geometry=s.Geometry with{Color=ManualColor}}:s).Take(Arena.MaxManual).ToList();
         config.Zoom=float.IsFinite(config.Zoom)?Math.Clamp(config.Zoom,1,12):4;
         commands.AddHandler("/xaiverdraw",new CommandInfo((_,_)=>Open()){HelpMessage="開啟 Xaiver Draw 機制工作台"});
         pi.UiBuilder.Draw+=Draw;
@@ -51,10 +62,10 @@ public sealed class Plugin : IDalamudPlugin
         pi.UiBuilder.OpenMainUi+=Open;
         client.TerritoryChanged+=TerritoryChanged;
     }
-    void TerritoryChanged(uint _) { preview=false;manualWorld=false;selected=0; }
+    void TerritoryChanged(uint _) { preview=false;manualWorld=false;selected=0;frames.Reset(); }
     void Open() { if (!disposed) window=true; }
     static string CleanLabel(string? s) => string.IsNullOrWhiteSpace(s)?"未命名":s.Trim()[..Math.Min(48,s.Trim().Length)];
-    Rule Draft()=>new((uint)Math.Max(0,territory),(uint)Math.Max(0,action),(Shape)shape,radius,inner,angle,width,length,true,CleanLabel(label));
+    Rule Draft()=>new((uint)Math.Max(0,territory),(uint)Math.Max(0,action),(Shape)shape,radius,inner,angle,width,length,true,CleanLabel(label),CleanLabel(moduleName),ImGui.ColorConvertFloat4ToU32(color),(Anchor)anchorType,fixedX,fixedY,fixedZ,ruleHeading,delay,duration);
     ManualShape ManualDraft()=>new(CleanLabel(label),Draft(),dx,dz,heading);
     void Draw()
     {
@@ -70,8 +81,9 @@ public sealed class Plugin : IDalamudPlugin
             if(obj is not IBattleNpc npc || (npc.StatusFlags & StatusFlags.Hostile) == 0 || npc.IsDead) continue;
             var list=npc.IsCasting?actors:idle;
             if(list.Count>=DrawEngine.MaxActors) continue;
+            var target=npc.IsCasting && npc.CastTargetObjectId!=0?objects.SearchById(npc.CastTargetObjectId):null;
             list.Add(new(client.TerritoryType,npc.CastActionId,npc.GameObjectId,true,npc.IsCasting,
-                npc.CastActionType==(byte)FFXIVClientStructs.FFXIV.Client.Game.ActionType.Action,npc.Position,npc.Rotation,npc.CurrentCastTime,npc.TotalCastTime));
+                npc.CastActionType==(byte)FFXIVClientStructs.FFXIV.Client.Game.ActionType.Action,npc.Position,npc.Rotation,npc.CurrentCastTime,npc.TotalCastTime,target?.Position,target?.Rotation));
             if(actors.Count>=DrawEngine.MaxActors) break;
         }
         actors.AddRange(idle.Take(DrawEngine.MaxActors-actors.Count));
@@ -82,29 +94,37 @@ public sealed class Plugin : IDalamudPlugin
         if(selected!=0 && anchor is null) selected=0;
         var manualCenter=anchor?.Center??center;
         var manualFacing=anchor?.Facing??facing;
-        var ruleLines=DrawEngine.Frame(active && config.Enabled,client.TerritoryType,config.Rules,actors);
-        var manualLines=Arena.ManualFrame(true,config.Manual,manualCenter,manualFacing);
-        var draftLines=preview?Arena.ManualFrame(true,[manualDraftActive?ManualDraft():manualDraft],manualCenter,manualFacing):[];
+        var enabledRules=config.Rules.Where(r=>!config.DisabledModules.Contains(new(r.Territory,r.Module)));
+        var ruleLines=frames.Draw(active && config.Enabled,client.TerritoryType,enabledRules,actors,center,facing,elapsed.Elapsed.TotalSeconds);
+        var manualLines=ManualLines(config.Manual,manualCenter,manualFacing);
+        var draftLines=preview?ManualLines([manualDraftActive?ManualDraft():manualDraft],manualCenter,manualFacing):[];
         if(window) DrawSettings(active,center,actors,ruleLines,manualLines,draftLines);
         if(!window) {preview=false;manualWorld=false;}
         if(!active) manualWorld=false;
         if(!window) record=false;
         if(!active) return;
-        WorldLines(ruleLines,RuleColor);
-        if(window && manualWorld) WorldLines(manualLines,ManualColor);
-        if(window && preview) WorldLines(draftLines,PreviewColor);
+        WorldLines(ruleLines);
+        if(window && manualWorld) WorldLines(manualLines);
+        if(window && preview) WorldLines(draftLines);
     }
-    void WorldLines(IReadOnlyList<Segment> lines,uint color)
+    static IReadOnlyList<StyledSegment> ManualLines(IEnumerable<ManualShape> shapes,Vector3 center,float facing)
+    {
+        var result=new List<StyledSegment>();
+        foreach(var s in shapes.Take(Arena.MaxManual))
+        { var lines=Arena.ManualFrame(true,[s],center,facing);if(result.Count+lines.Count<=DrawEngine.MaxSegments)result.AddRange(lines.Select(l=>new StyledSegment(l,s.Geometry.Color))); }
+        return result;
+    }
+    void WorldLines(IReadOnlyList<StyledSegment> lines)
     {
         var draw=ImGui.GetBackgroundDrawList();
         foreach(var l in lines)
         {
-            if(gui.WorldToScreen(l.A,out var a) && gui.WorldToScreen(l.B,out var b) &&
+            if(gui.WorldToScreen(l.Segment.A,out var a) && gui.WorldToScreen(l.Segment.B,out var b) &&
                 float.IsFinite(a.X) && float.IsFinite(a.Y) && float.IsFinite(b.X) && float.IsFinite(b.Y))
-                draw.AddLine(a,b,color,2.5f);
+                draw.AddLine(a,b,l.Color,2.5f);
         }
     }
-    void DrawSettings(bool active,Vector3 center,List<Cast> actors,IReadOnlyList<Segment> rules,IReadOnlyList<Segment> manual,IReadOnlyList<Segment> draft)
+    void DrawSettings(bool active,Vector3 center,List<Cast> actors,IReadOnlyList<StyledSegment> rules,IReadOnlyList<StyledSegment> manual,IReadOnlyList<StyledSegment> draft)
     {
         ImGui.SetNextWindowSize(new Vector2(850,700),ImGuiCond.FirstUseEver);
         if(ImGui.Begin("Xaiver Draw｜機制工作台",ref window))
@@ -115,21 +135,30 @@ public sealed class Plugin : IDalamudPlugin
             if(ImGui.Checkbox("啟用讀條規則",ref enabled)){config.Enabled=enabled;Save();}
             ImGui.SameLine(); ImGui.Text(active?$"區域 ID：{client.TerritoryType}　敵方 NPC：{actors.Count}":"未連線／轉區：離線設計預覽");
             ImGui.Separator();
+            if(ImGui.Button("設定與說明"))ImGui.OpenPopup("設定");
+            if(ImGui.BeginPopupModal("設定")){DrawHelp();if(ImGui.Button("關閉"))ImGui.CloseCurrentPopup();ImGui.EndPopup();}
             if(ImGui.BeginTabBar("工作台"))
             {
-                if(ImGui.BeginTabItem("戰場總覽")) { DrawMap(active,center,actors,rules,manual,draft); DrawActors(actors); ImGui.EndTabItem(); }
-                if(ImGui.BeginTabItem("手動畫布")) { ActivateDraft(true); DrawManual(); ImGui.EndTabItem(); }
-                if(ImGui.BeginTabItem("讀條規則", toRules?ImGuiTabItemFlags.SetSelected:ImGuiTabItemFlags.None))
-                { toRules=false; ActivateDraft(false); DrawRules(); ImGui.EndTabItem(); }
-                if(ImGui.BeginTabItem("讀條觀察")) { DrawObservations(); ImGui.EndTabItem(); }
-                if(ImGui.BeginTabItem("設定與說明")) { DrawHelp(); ImGui.EndTabItem(); }
+                if(ImGui.BeginTabItem("模組 Modules")) { DrawModules(); ImGui.EndTabItem(); }
+                if(ImGui.BeginTabItem("快速繪圖 Quick Draw",toRules?ImGuiTabItemFlags.SetSelected:ImGuiTabItemFlags.None))
+                {
+                    toRules=false;
+                    if(ImGui.RadioButton("讀條規則",!quickManual))quickManual=false;ImGui.SameLine();
+                    if(ImGui.RadioButton("手動圖形",quickManual))quickManual=true;
+                    ActivateDraft(quickManual);
+                    if(quickManual)DrawManual();else DrawRules();
+                    ImGui.EndTabItem();
+                }
+                if(ImGui.BeginTabItem("即時戰場 Live Map")) { DrawMap(active,center,actors,rules,manual,draft); DrawActors(actors); ImGui.EndTabItem(); }
+                if(ImGui.BeginTabItem("戰鬥記錄 Fight Log")) { DrawObservations(); ImGui.EndTabItem(); }
+                if(ImGui.BeginTabItem("圖形資料庫 Library")) { DrawLibrary(); ImGui.EndTabItem(); }
                 ImGui.EndTabBar();
             }
             ImGui.TextColored(new Vector4(1,.85f,.48f,1),message);
         }
         ImGui.End();
     }
-    void DrawMap(bool active,Vector3 center,List<Cast> actors,IReadOnlyList<Segment> rules,IReadOnlyList<Segment> manual,IReadOnlyList<Segment> draft)
+    void DrawMap(bool active,Vector3 center,List<Cast> actors,IReadOnlyList<StyledSegment> rules,IReadOnlyList<StyledSegment> manual,IReadOnlyList<StyledSegment> draft)
     {
         float zoom=config.Zoom;
         if(ImGui.SliderFloat("縮放（像素／距離）",ref zoom,1,12,"%.1f")) {config.Zoom=zoom;Save();}
@@ -145,10 +174,10 @@ public sealed class Plugin : IDalamudPlugin
             dl.AddLine(mid+new Vector2(i*zoom,-100*zoom),mid+new Vector2(i*zoom,100*zoom),0xFF383840,1);
             dl.AddLine(mid+new Vector2(-100*zoom,i*zoom),mid+new Vector2(100*zoom,i*zoom),0xFF383840,1);
         }
-        void Lines(IReadOnlyList<Segment> lines,uint color) {
-            foreach(var l in lines) dl.AddLine(Arena.MapPoint(l.A,center,mid,zoom),Arena.MapPoint(l.B,center,mid,zoom),color,2);
+        void Lines(IReadOnlyList<StyledSegment> lines) {
+            foreach(var l in lines) dl.AddLine(Arena.MapPoint(l.Segment.A,center,mid,zoom),Arena.MapPoint(l.Segment.B,center,mid,zoom),l.Color,2);
         }
-        Lines(rules,RuleColor); Lines(manual,ManualColor); Lines(draft,PreviewColor);
+        Lines(rules); Lines(manual); Lines(draft);
         dl.AddCircleFilled(mid,5,0xFFB1F6A8,20);
         foreach(var actor in actors.Where(a=>DrawEngine.IsFinite(a.Center)))
         {
@@ -158,7 +187,7 @@ public sealed class Plugin : IDalamudPlugin
             if(actor.ObjectId==selected) dl.AddCircle(p,10,0xFFFFFFFF,20,1.5f);
         }
         dl.PopClipRect();
-        ImGui.TextColored(new Vector4(.48f,.84f,1,1),"藍：手動圖形　"); ImGui.SameLine(); ImGui.TextColored(new Vector4(1,.65f,.4f,1),"橘：讀條規則　"); ImGui.SameLine(); ImGui.TextColored(new Vector4(.48f,.84f,.9f,1),"淺青：預覽");
+        ImGui.Text("圖形顏色與透明度由各自設定決定。");
     }
     void DrawActors(List<Cast> actors)
     {
@@ -172,7 +201,7 @@ public sealed class Plugin : IDalamudPlugin
             ImGui.PopID();
         }
     }
-    void Populate(uint t,uint a) { ActivateDraft(false); territory=(int)Math.Min(t,int.MaxValue);action=(int)Math.Min(a,int.MaxValue);editRule=-1;label=$"技能 {a}";toRules=true;message="已帶入規則草稿，確認形狀和尺寸後手動儲存。"; }
+    void Populate(uint t,uint a) { quickManual=false;ActivateDraft(false); territory=(int)Math.Min(t,int.MaxValue);action=(int)Math.Min(a,int.MaxValue);editRule=-1;label=$"技能 {a}";toRules=true;message="已帶入規則草稿，確認形狀和尺寸後手動儲存。"; }
     void ActivateDraft(bool manual)
     {
         if(manualDraftActive==manual) return;
@@ -185,15 +214,18 @@ public sealed class Plugin : IDalamudPlugin
     {
         ImGui.InputText("標籤",ref label,128);
         ImGui.Combo("形狀",ref shape,Shapes,Shapes.Length);
-        if(shape!=3) ImGui.InputFloat("外半徑（遊戲距離）",ref radius);
+        if(shape is 0 or 1 or 2 or 5 or 7) ImGui.InputFloat("外半徑（遊戲距離）",ref radius);
         if(shape==1) ImGui.InputFloat("內半徑",ref inner);
         if(shape==2) ImGui.InputFloat("扇形角度",ref angle);
-        if(shape==3) {ImGui.InputFloat("寬度",ref width);ImGui.InputFloat("向前長度",ref length);}
+        if(shape is 3 or 6) ImGui.InputFloat("寬度",ref width);
+        if(shape is 3 or 4 or 6 or 7) ImGui.InputFloat("向前長度",ref length);
+        ImGui.ColorEdit4("顏色與透明度",ref color);
     }
     void Load(Rule r)
     {
         territory=(int)r.Territory;action=(int)r.Action;shape=(int)r.Shape;radius=r.Radius;inner=r.Inner;
-        angle=r.Angle;width=r.Width;length=r.Length;label=r.Label??"";
+        angle=r.Angle;width=r.Width;length=r.Length;label=r.Label??"";moduleName=r.Module;
+        color=ImGui.ColorConvertU32ToFloat4(r.Color);anchorType=(int)r.Anchor;fixedX=r.FixedX;fixedY=r.FixedY;fixedZ=r.FixedZ;ruleHeading=r.Heading;delay=r.Delay;duration=r.Duration;
     }
     void DrawManual()
     {
@@ -231,7 +263,11 @@ public sealed class Plugin : IDalamudPlugin
     void DrawRules()
     {
         if(ImGui.Button("帶入目前區域"))territory=(int)Math.Min(client.TerritoryType,int.MaxValue);
-        ImGui.InputInt("區域 ID",ref territory);ImGui.InputInt("敵方技能 ID",ref action);ShapeInputs();
+        ImGui.InputInt("區域 ID",ref territory);ImGui.InputText("模組名稱",ref moduleName,128);ImGui.InputInt("敵方技能 ID",ref action);ShapeInputs();
+        ImGui.Combo("定位方式",ref anchorType,Anchors,Anchors.Length);
+        if(anchorType==3){ImGui.InputFloat("固定 X",ref fixedX);ImGui.InputFloat("固定 Y",ref fixedY);ImGui.InputFloat("固定 Z",ref fixedZ);}
+        ImGui.InputFloat("朝向偏移（度）",ref ruleHeading);ImGui.InputFloat("觀察後延遲（秒）",ref delay);ImGui.InputFloat("顯示時間（0＝讀條中）",ref duration);
+        ImGui.TextWrapped("延遲與時間以首次觀察到讀條為起點，位置保留首次觀察座標，不是命中時刻。");
         if(ImGui.Button(editRule>=0?"儲存規則編輯":"新增規則"))
         {
             var r=Draft();
@@ -266,15 +302,66 @@ public sealed class Plugin : IDalamudPlugin
             ImGui.SameLine();if(ImGui.SmallButton("帶入規則"))Populate(o.Territory,o.Action);ImGui.PopID();
         }
     }
+    void DrawModules()
+    {
+        ImGui.TextWrapped("模組依區域和名稱分組。原有規則保留在自訂模組；沒有內建副本技能 ID。");
+        foreach(var group in config.Rules.GroupBy(r=>new ModuleKey(r.Territory,r.Module)).ToArray())
+        {
+            var key=group.Key;ImGui.PushID($"{key.Territory}/{key.Name}");
+            bool enabled=!config.DisabledModules.Contains(key);
+            if(ImGui.Checkbox("##module",ref enabled)){if(enabled)config.DisabledModules.Remove(key);else config.DisabledModules.Add(key);Save();}
+            ImGui.SameLine();ImGui.Text($"{key.Territory}｜{key.Name}　{group.Count()} 條");
+            ImGui.SameLine();if(ImGui.SmallButton("分享")){shareModule=key;message="已選擇模組，請在資料庫產生分享 JSON。";}
+            foreach(var r in group)
+            {
+                int i=config.Rules.IndexOf(r);ImGui.PushID(i);
+                bool on=r.Enabled;if(ImGui.Checkbox("##rule",ref on)){config.Rules[i]=r with{Enabled=on};Save();}
+                ImGui.SameLine();ImGui.Text($"技能 {r.Action}　{CleanLabel(r.Label)}");
+                ImGui.SameLine();if(ImGui.SmallButton("編輯")){quickManual=false;ActivateDraft(false);editRule=i;Load(r);toRules=true;}
+                ImGui.PopID();
+            }
+            ImGui.PopID();
+        }
+    }
+    void DrawLibrary()
+    {
+        ImGui.TextWrapped("內建只有幾何範本，未提供任何未核實的副本技能 ID。");
+        foreach(var template in ModuleLibrary.Templates)
+        {
+            ImGui.PushID((int)template.Shape);
+            if(ImGui.Button(Shapes[(int)template.Shape])){quickManual=true;ActivateDraft(true);editManual=-1;Load(template);label=Shapes[(int)template.Shape];toRules=true;}
+            ImGui.PopID();if((int)template.Shape%4!=3)ImGui.SameLine();
+        }
+        ImGui.Separator();
+        if(shareModule is {} key)
+        {
+            ImGui.Text($"分享模組：{key.Territory} / {key.Name}");
+            if(ImGui.Button("產生分享 JSON"))
+            {
+                var data=new ModuleShare(1,key.Territory,key.Name,config.Rules.Where(r=>r.Territory==key.Territory&&r.Module==key.Name).ToArray());
+                if(ModuleLibrary.Valid(data))shareText=ModuleLibrary.Export(data);else message="模組不符合分享限制（最多64條）。";
+            }
+            ImGui.SameLine();if(ImGui.Button("複製 JSON"))ImGui.SetClipboardText(shareText);
+        }
+        ImGui.InputTextMultiline("模組分享 JSON",ref shareText,ModuleLibrary.MaxShareBytes,new Vector2(-1,240));
+        if(ImGui.Button("驗證並匯入（保持停用）"))
+        {
+            if(!ModuleLibrary.TryImport(shareText,out var m)||m is null){message="分享內容格式、大小或資料無效。";return;}
+            var key2=new ModuleKey(m.Territory,m.Name);
+            if(config.Rules.Any(r=>r.Territory==m.Territory&&r.Module==m.Name)||config.Rules.Count+m.Rules.Length>DrawEngine.MaxRules || config.Rules.Concat(m.Rules).GroupBy(r=>(r.Territory,r.Action)).Any(g=>g.Count()>8)){message="同名模組已存在或規則超出上限，沒有覆蓋。";return;}
+            config.Rules.AddRange(m.Rules.Select(r=>r with{Enabled=false}));if(!config.DisabledModules.Contains(key2))config.DisabledModules.Add(key2);
+            Save();message="已匯入停用的自訂模組，請逐項確認規則後再啟用。";
+        }
+    }
     void DrawHelp()
     {
-        ImGui.TextWrapped("手動畫布以自己或選定的敵方 NPC 為基準。規則以施法者為中心和朝向。不支援地面目標、延遲命中或複雜多段機制。離線僅為示意設計。");
+        ImGui.TextWrapped("手動畫布以自己或選定的敵方 NPC 為基準。讀條規則支援施法者、自己、原生讀條目標及固定座標。延遲為本機首次觀察後計時，不是命中訊號；不支援地面指定點或複雜多段機制。離線僅為示意設計。");
         ImGui.TextWrapped("資料只存在本機，遊戲外掛不會修改遊戲目標、移動、施放技能或聯網。");
     }
     void Save()=>pi.SavePluginConfig(config);
     public void Dispose()
     {
-        disposed=true;preview=false;manualWorld=false;record=false;window=false;observation.Clear();
+        disposed=true;preview=false;manualWorld=false;record=false;window=false;observation.Clear();frames.Reset();
         client.TerritoryChanged-=TerritoryChanged;
         pi.UiBuilder.Draw-=Draw;
         pi.UiBuilder.OpenConfigUi-=Open;
