@@ -3,8 +3,8 @@
     "Author": "Xaiver",
     "Name": "Xaiver Draw",
     "InternalName": "XaiverDraw",
-    "AssemblyVersion": "0.1.14.0",
-    "Description": "新增本機 Splatoon 嚴格限定 NPC 讀條候選轉換（區域、NPC Name ID、單一讀條 ID、單純圓形或對稱扇形）；另存一律停用，需回放與實機驗證。沒有新增已核實機制或移植腳本，不含本機私有設定；原有繪圖規則與外觀保留。",
+    "AssemblyVersion": "0.1.15.0",
+    "Description": "首頁六張工作區卡片圖示與自適應正常字級，設定與說明併入同排頁籤；即時戰場精確地圖 ID、原圖校準與載入診斷，角色名稱精簡。原有液態玻璃主題、匿名匯出與繪圖規則保留；實機地圖與外觀待驗。",
     "ApplicableVersion": "any",
     "RepoUrl": "https://github.com/Xeagate/XaiverDraw",
     "Tags": [
@@ -16,12 +16,12 @@
     "LoadSync": false,
     "CanUnloadAsync": false,
     "LoadPriority": 0,
-    "IconUrl": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.14.0/icon.png",
+    "IconUrl": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.15.0/icon.png",
     "Punchline": "繁中自訂戰鬥讀條輪廓預覽",
     "AcceptsFeedback": true,
-    "DownloadLinkInstall": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.14.0/XaiverDraw.zip",
-    "DownloadLinkUpdate": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.14.0/XaiverDraw.zip",
-    "LastUpdate": 1798120472,
+    "DownloadLinkInstall": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.15.0/XaiverDraw.zip",
+    "DownloadLinkUpdate": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.15.0/XaiverDraw.zip",
+    "LastUpdate": 1798124328,
     "IsHide": false,
     "IsTestingExclusive": false
   }
