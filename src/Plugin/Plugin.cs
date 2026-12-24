@@ -784,7 +784,7 @@ public sealed class Plugin : IDalamudPlugin
             ("即時戰場","查看場地、角色與讀條，並回放微調繪圖。",4),
             ("資料庫","查閱觀察技能、機制圖形範本及分享碼。",5),
             ("設定","選擇主題配色、玻璃質感與閱讀顯示設定。",6)];
-        int cols=HomeCardLayout.Columns(ImGui.GetContentRegionAvail().X,ImGui.GetFontSize());
+        int cols=HomeCardLayout.Columns(ImGui.GetContentRegionAvail().X,HomeCardLayout.DetailFont(ImGui.GetFontSize()));
         if(ImGui.BeginTable("home-glass-cards",cols,ImGuiTableFlags.SizingStretchSame))
         {
             foreach(var entry in shortcuts)
@@ -801,17 +801,19 @@ public sealed class Plugin : IDalamudPlugin
     }
     bool DrawWorkspaceCard(string title,string detail,int destination)
     {
-        float font=ImGui.GetFontSize(),lineHeight=ImGui.GetTextLineHeightWithSpacing();
-        var initial=HomeCardLayout.Measure(ImGui.GetContentRegionAvail().X,font);
-        var lines=HomeCardLayout.Wrap(detail,initial.DetailWidth,text=>ImGui.CalcTextSize(text).X);
-        var layout=HomeCardLayout.Measure(initial.Width,font,lines.Count,lineHeight);
+        float font=ImGui.GetFontSize(),detailFont=HomeCardLayout.DetailFont(font),titleFont=HomeCardLayout.TitleFont(font);
+        float lineHeight=Math.Max(detailFont*1.18f,ImGui.GetTextLineHeightWithSpacing()*detailFont/font);
+        float TextWidth(string text,float size)=>ImGui.CalcTextSize(text).X*size/font;
+        var initial=HomeCardLayout.Measure(ImGui.GetContentRegionAvail().X,detailFont);
+        var lines=HomeCardLayout.Wrap(detail,initial.DetailWidth,text=>TextWidth(text,detailFont));
+        var layout=HomeCardLayout.Measure(initial.Width,detailFont,lines.Count,lineHeight);
         var cardSize=new Vector2(layout.Width,layout.Height);
         // Hidden caption is only the native interaction ID; draw separate text at real font size.
         // The whole card remains one native button for navigation, focus and click.
         bool pressed=ImGui.Button("##glass-card",cardSize);
         var a=ImGui.GetItemRectMin();var b=ImGui.GetItemRectMax();
         var dl=ImGui.GetWindowDrawList();var p=Palette;
-        float inset=Math.Max(2,font*.16f);
+        float inset=Math.Max(2,detailFont*.16f);
         var tileOrigin=layout.Stacked?a+new Vector2(Math.Max(0,(layout.Width-layout.Square)/2),0):a;
         float tileSize=Math.Min(layout.Square,layout.Width);
         var tileA=tileOrigin+new Vector2(inset);var tileB=tileOrigin+new Vector2(tileSize-inset,layout.Square-inset);
@@ -822,22 +824,24 @@ public sealed class Plugin : IDalamudPlugin
             {
                 dl.AddRectFilled(tileA,tileB,p.Packed(p.Selected),7);
                 dl.AddRect(tileA,tileB,p.Packed(p.Border),7,ImDrawFlags.RoundCornersAll,1);
-                float cx=(tileA.X+tileB.X)/2,cy=(tileA.Y+tileB.Y)/2;
-                WorkspaceCardIcons.Draw(dl,destination,new Vector2(cx,cy-font*.68f),Math.Min(font*2.8f,tileSize*.62f),p.Packed(p.Accent));
-                // The four Chinese character title fits the 6.6-em square. At extreme width,
-                // put it below the icon using native width-measured wrapping and retain font size.
-                var titleLines=HomeCardLayout.Wrap(title,Math.Max(1,tileSize-2*inset),text=>ImGui.CalcTextSize(text).X);
-                float ty=tileB.Y-inset-titleLines.Count*font;
+                float cx=(tileA.X+tileB.X)/2;
+                var titleLines=HomeCardLayout.Wrap(title,Math.Max(1,tileSize-2*inset),text=>TextWidth(text,titleFont));
+                float titleHeight=titleLines.Count*titleFont*1.12f;
+                float ty=tileB.Y-inset-titleHeight;
+                // Reserve a separate icon band above the larger title; their bounds never overlap.
+                float iconBand=Math.Max(0,ty-tileA.Y-inset);
+                if(iconBand>0)
+                    WorkspaceCardIcons.Draw(dl,destination,new Vector2(cx,tileA.Y+iconBand/2),Math.Min(Math.Min(detailFont*2.8f,tileSize*.62f),iconBand*.9f),p.Packed(p.Accent));
                 foreach(var t in titleLines)
                 {
-                    var tw=ImGui.CalcTextSize(t).X;
-                    dl.AddText(ImGui.GetFont(),font,new Vector2(cx-tw/2,ty),p.Packed(p.Text),t);ty+=font;
+                    var tw=TextWidth(t,titleFont);
+                    dl.AddText(ImGui.GetFont(),titleFont,new Vector2(cx-tw/2,ty),p.Packed(p.Text),t);ty+=titleFont*1.12f;
                 }
                 var detailOrigin=layout.Stacked?new Vector2(a.X+layout.Padding,a.Y+layout.Square+layout.Gap+layout.Padding):
                     new Vector2(a.X+layout.Square+layout.Gap+layout.Padding,a.Y+(layout.Height-lines.Count*lineHeight)/2);
                 foreach(var line in lines)
                 {
-                    dl.AddText(ImGui.GetFont(),font,detailOrigin,p.Packed(p.Text),line);detailOrigin.Y+=lineHeight;
+                    dl.AddText(ImGui.GetFont(),detailFont,detailOrigin,p.Packed(p.Text),line);detailOrigin.Y+=lineHeight;
                 }
             }
             finally{dl.PopClipRect();}

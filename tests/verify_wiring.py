@@ -64,6 +64,7 @@ assert "ReplayEditing.CopyForSave(r,config.Rules)" in s
 assert "MapNpcAlias(npc,ActorKind.Hostile)" in s and "if(obj is IPlayerCharacter)return MapNpcLabels.Get" in s
 home=s.split("void DrawHome()",1)[1].split("void DrawActorPanel()",1)[0]
 assert "BeginChild(" not in home and "MatchChildReadingScale" not in home and "entry.detail" in home and "home-glass-cards" in home and "DrawWorkspaceCard(entry.title,entry.detail,entry.dest)" in home and "HomeCardLayout.Columns(" in home and "ImGui.Button("##glass-card",cardSize)" in home and "WorkspaceCardIcons.Draw(" in home and "HomeCardLayout.Wrap(" in home
+assert "HomeCardLayout.TitleFont(font)" in home and "HomeCardLayout.DetailFont(font)" in home and "TextWidth(text,detailFont)" in home and "dl.AddText(ImGui.GetFont(),titleFont" in home and "dl.AddText(ImGui.GetFont(),detailFont" in home
 print('PASS actual entry-point wiring, module gates, observed map/fight source and anonymized local export boundary')
 assert 'static unsafe UcobEventSample? ReadUcobEvent' in s
 body=s.split('static unsafe UcobEventSample? ReadUcobEvent',1)[1].split('static string PlayerAlias',1)[0]

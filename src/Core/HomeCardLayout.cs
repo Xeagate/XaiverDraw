@@ -3,6 +3,8 @@ namespace XaiverDraw.Core;
 /// <summary>Geometry for a full-card hit target with an icon/title square and a description panel.</summary>
 public readonly record struct HomeCardLayout(float Width,float Height,float Square,float Gap,float Padding,float DetailWidth,bool Stacked)
 {
+    public static float TitleFont(float baseFont)=>Em(baseFont)*1.32f;
+    public static float DetailFont(float baseFont)=>Em(baseFont)*1.22f;
     public static int Columns(float width,float font)=>float.IsFinite(width)&&width>=40*Em(font)?2:1;
     static float Em(float font)=>float.IsFinite(font)&&font>0?Math.Clamp(font,10,48):16;
     public static HomeCardLayout Measure(float width,float font,int lines=1,float lineHeight=0)
