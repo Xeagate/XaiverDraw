@@ -73,3 +73,15 @@ assert 'unsafe ' not in party_body and 'SourceObject' not in party_body and 'Con
 assert 'UcobPartyShared.Active(active&&config.Enabled&&ultimate.Error is null' in s and 'Concat(extraLines)' in s
 assert 'r.CasterOid==oid' in s and 'npc.BaseId==oid' in s and 'config.EnabledUcobPartyShared' in s
 print('PASS UCoB public status/party exact identity and existing typed cast boundary')
+catalog=s.split('void DrawCatalogEvidence()',1)[1].split('void DrawLibrary()',1)[0]
+assert 'ImGui.Button("從剪貼簿匯入目錄 JSON")' in catalog and catalog.count('ImGui.GetClipboardText()')==1
+assert 'CatalogEvidence.TryImport' in catalog and 'catalogFiltered=evidence.Filter' in catalog and 'CatalogEvidence.PageSize' in catalog
+assert all(x not in catalog for x in ['Populate(','config.','Save(','File.','Directory.','SetClipboardText','OpenPopup','BeginPopup','HttpClient','DrawEngine.Geometry','AddRange('])
+assert 'ImGui.TextUnformatted(row.Name)' in catalog and 'Kind {row.Kind}' in catalog
+print('PASS optional local catalog evidence preview has no rule/config/file/network side effects')
+assert 'UcobObjectives.Active(active&&config.Enabled&&ultimate.Error is null' in s
+assert 'config.EnabledUcobObjectives' in s and 'objectiveRules.Select(o=>o.Oid)' in s and 'Concat(objectiveLines)' in s
+assert 'UcobObjectives.Catalog.Any(h=>h.Oid==oid)' in s and 'eventOids.Contains(ev.BaseId)' in s
+assert '中立實體輪廓｜2 項（不是安全區或危害）' in s
+assert '不表示安全、危險、目前可淨化或分配給任何隊友' in s
+print('PASS UCoB neutral category public/typed boundary and no safety claim')

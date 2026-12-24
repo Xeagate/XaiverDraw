@@ -3,8 +3,8 @@
     "Author": "Xaiver",
     "Name": "Xaiver Draw",
     "InternalName": "XaiverDraw",
-    "AssemblyVersion": "0.1.10.0",
-    "Description": "絕巴哈新增8條可核實狀態、隊伍及共用讀條範圍；七絕58規則、絕巴哈15項，尚非全機制。原14液態玻璃主題保留，實機待驗。",
+    "AssemblyVersion": "0.1.11.0",
+    "Description": "新增外部技能／事件名錄唯讀匯入，非繪圖規則；絕巴哈新增兩個已觀察中立物件，七絕60／絕巴哈17條規則，尚非完整機制。",
     "ApplicableVersion": "any",
     "RepoUrl": "https://github.com/Xeagate/XaiverDraw",
     "Tags": [
@@ -16,12 +16,12 @@
     "LoadSync": false,
     "CanUnloadAsync": false,
     "LoadPriority": 0,
-    "IconUrl": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.10.0/icon.png",
+    "IconUrl": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.11.0/icon.png",
     "Punchline": "繁中自訂戰鬥讀條輪廓預覽",
     "AcceptsFeedback": true,
-    "DownloadLinkInstall": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.10.0/XaiverDraw.zip",
-    "DownloadLinkUpdate": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.10.0/XaiverDraw.zip",
-    "LastUpdate": 1798090281,
+    "DownloadLinkInstall": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.11.0/XaiverDraw.zip",
+    "DownloadLinkUpdate": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.11.0/XaiverDraw.zip",
+    "LastUpdate": 1798092122,
     "IsHide": false,
     "IsTestingExclusive": false
   }

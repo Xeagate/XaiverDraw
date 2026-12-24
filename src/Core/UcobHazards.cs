@@ -8,7 +8,12 @@ public sealed record UcobHazard(uint Oid,string Phases,string Name,float Radius)
 }
 public sealed record UcobEventSample(uint Territory,ulong Id,uint Oid,bool EventObject,Vector3 Center,
     ulong NativeId,uint NativeOid,bool NativeEventObject,byte EventState,
-    ulong ReId,uint ReOid,bool ReEventObject,Vector3 ReCenter,byte ReEventState,bool NativeStable);
+    ulong ReId,uint ReOid,bool ReEventObject,Vector3 ReCenter,byte ReEventState,bool NativeStable)
+{
+    public bool ValidFor(uint zone)=>Territory==zone&&Id!=0&&EventObject&&NativeEventObject&&ReEventObject&&NativeStable&&
+        NativeId==Id&&ReId==Id&&NativeOid==Oid&&ReOid==Oid&&DrawEngine.IsFinite(Center)&&Center==ReCenter&&
+        EventState!=7&&ReEventState==EventState;
+}
 public static class UcobHazards
 {
     public const uint Territory=733;
@@ -34,10 +39,7 @@ public static class UcobHazards
         var result=new List<StyledSegment>();
         foreach(var s in unique)
         {
-            if(s.Territory!=zone||s.Id==0||!selected.TryGetValue(s.Oid,out var rule)||
-                !s.EventObject||!s.NativeEventObject||!s.ReEventObject||!s.NativeStable||
-                s.NativeId!=s.Id||s.ReId!=s.Id||s.NativeOid!=s.Oid||s.ReOid!=s.Oid||
-                !DrawEngine.IsFinite(s.Center)||s.Center!=s.ReCenter||s.EventState==7||s.ReEventState!=s.EventState)continue;
+            if(!s.ValidFor(zone)||!selected.TryGetValue(s.Oid,out var rule))continue;
             // A fresh snapshot every draw, no retained actors, no predictive spawns or paths.
             var shape=new Rule(Territory,1,Shape.Circle,Radius:rule.Radius,Color:0xFF67A4FF);
             result.AddRange(DrawEngine.Geometry(shape,s.Center,0).Select(x=>new StyledSegment(x,shape.Color)));

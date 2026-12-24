@@ -1,10 +1,10 @@
 <Project Sdk="Dalamud.NET.Sdk/15.0.0">
 <PropertyGroup>
-<Version>0.1.10</Version><AssemblyName>XaiverDraw</AssemblyName><RootNamespace>XaiverDraw</RootNamespace>
+<Version>0.1.11</Version><AssemblyName>XaiverDraw</AssemblyName><RootNamespace>XaiverDraw</RootNamespace>
 <Author>Xaiver</Author><Name>Xaiver Draw</Name><Punchline>繁中自訂戰鬥讀條輪廓預覽</Punchline>
 <Description>依區域與敵方讀條技能 ID 顯示自行設定的幾何輪廓，僅視覺預覽，無自動操作。</Description>
-<RepoUrl>https://github.com/Xeagate/XaiverDraw</RepoUrl><IconUrl>https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.10.0/icon.png</IconUrl>
+<RepoUrl>https://github.com/Xeagate/XaiverDraw</RepoUrl><IconUrl>https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.11.0/icon.png</IconUrl>
 <DalamudApiLevel>15</DalamudApiLevel><AllowUnsafeBlocks>true</AllowUnsafeBlocks><ImplicitUsings>enable</ImplicitUsings>
 </PropertyGroup>
-<ItemGroup><ProjectReference Include="../Core/XaiverDraw.Core.csproj" /><EmbeddedResource Include="../../assets/icon.png" LogicalName="XaiverDraw.Icon.png" /><None Include="../Core/UltimatePack/LICENSE-BossModReborn.txt" Link="LICENSE-BossModReborn.txt" CopyToOutputDirectory="PreserveNewest" /><None Include="../Core/UltimatePack/README.md" Link="UltimatePack-README.md" CopyToOutputDirectory="PreserveNewest" /><None Include="../../docs/ucob-hazard-evidence.md" Link="UCoB-Hazard-Evidence.md" CopyToOutputDirectory="PreserveNewest" /><None Include="../../docs/ucob-party-shared-evidence.md" Link="UCoB-Party-Shared-Evidence.md" CopyToOutputDirectory="PreserveNewest" /></ItemGroup>
+<ItemGroup><ProjectReference Include="../Core/XaiverDraw.Core.csproj" /><EmbeddedResource Include="../../assets/icon.png" LogicalName="XaiverDraw.Icon.png" /><None Include="../Core/UltimatePack/LICENSE-BossModReborn.txt" Link="LICENSE-BossModReborn.txt" CopyToOutputDirectory="PreserveNewest" /><None Include="../Core/UltimatePack/README.md" Link="UltimatePack-README.md" CopyToOutputDirectory="PreserveNewest" /><None Include="../../docs/ucob-hazard-evidence.md" Link="UCoB-Hazard-Evidence.md" CopyToOutputDirectory="PreserveNewest" /><None Include="../../docs/ucob-party-shared-evidence.md" Link="UCoB-Party-Shared-Evidence.md" CopyToOutputDirectory="PreserveNewest" /><None Include="../../docs/ucob-neutral-evidence.md" Link="UCoB-Neutral-Evidence.md" CopyToOutputDirectory="PreserveNewest" /></ItemGroup>
 </Project>

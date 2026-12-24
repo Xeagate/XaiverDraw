@@ -23,6 +23,7 @@ public sealed class Config : IPluginConfiguration
     public List<uint> EnabledUltimateDuties {get;set;}=[];
     public List<string> EnabledUltimateRules {get;set;}=[];
     public List<string> EnabledUcobHazards {get;set;}=[];
+    public List<string> EnabledUcobObjectives {get;set;}=[];
     public List<string> EnabledUcobPartyShared {get;set;}=[];
     public bool Enabled { get; set; }
     public List<Rule> Rules { get; set; } = [];
@@ -61,6 +62,12 @@ public sealed class Plugin : IDalamudPlugin
     int pullFilter=-1,kindFilter=-1,nav=-1,libraryZone=-1;
     FightEvent? lastLogEvent;
     string actorSearch="",fightSearch="",librarySearch="";
+    CatalogEvidence? catalogEvidence;
+    uint? catalogZone;
+    string catalogSearch="",catalogMessage="";
+    int catalogPage;
+    CatalogEvidenceRow[] catalogFiltered=[];
+    bool catalogFilterDirty=true;
     IReadOnlyList<MapActor> displayMarkers=[];
     IReadOnlyList<Cast> displayCasts=[];
 
@@ -105,6 +112,7 @@ public sealed class Plugin : IDalamudPlugin
         config.EnabledUltimateDuties=(config.EnabledUltimateDuties??[]).Where(id=>ultimate.Fights.Any(f=>f.Territory==id)).Distinct().ToList();
         config.EnabledUltimateRules=(config.EnabledUltimateRules??[]).Where(key=>ultimate.Fights.SelectMany(f=>f.Rules).Any(r=>UltimateCatalog.Key(r)==key)).Distinct().ToList();
         config.EnabledUcobHazards=(config.EnabledUcobHazards??[]).Where(key=>UcobHazards.Catalog.Any(h=>h.Key==key)).Distinct().ToList();
+        config.EnabledUcobObjectives=(config.EnabledUcobObjectives??[]).Where(key=>UcobObjectives.Catalog.Any(h=>h.Key==key)).Distinct().ToList();
         config.EnabledUcobPartyShared=(config.EnabledUcobPartyShared??[]).Where(key=>UcobPartyShared.Catalog.Any(h=>h.Key==key)).Distinct().ToList();
         config.DisabledModules=(config.DisabledModules??[]).Where(k=>k is not null && k.Territory>0 && k.Name is {Length:>0 and <=48}).Distinct().Take(256).ToList();
         config.Rules=(config.Rules ?? []).Where(r=>r is not null).Select(r=>oldVersion<2?r with{Module="自訂",Label=r.Label??"",Color=RuleColor}:r).Where(r=>r.Valid).Take(DrawEngine.MaxRules).Distinct().ToList();
@@ -214,21 +222,25 @@ public sealed class Plugin : IDalamudPlugin
         var builtinLines=ultimateFrames.Draw(active && config.Enabled,client.TerritoryType,builtinRules,actors,center,facing,elapsed.Elapsed.TotalSeconds);
         var hazardRules=UcobHazards.Active(active&&config.Enabled&&ultimate.Error is null,client.TerritoryType,inDuty,
             condition[ConditionFlag.InCombat],config.EnabledUltimateDuties,config.EnabledUcobHazards).ToArray();
+        var objectiveRules=UcobObjectives.Active(active&&config.Enabled&&ultimate.Error is null,client.TerritoryType,inDuty,
+            condition[ConditionFlag.InCombat],config.EnabledUltimateDuties,config.EnabledUcobObjectives).ToArray();
+        var eventOids=hazardRules.Select(h=>h.Oid).Concat(objectiveRules.Select(o=>o.Oid)).ToHashSet();
         var hazardSamples=new List<UcobEventSample>();
-        if(hazardRules.Length>0)
+        if(eventOids.Count>0)
         {
             foreach(var obj in objects.EventObjects)
             {
                 if(hazardSamples.Count>=UcobHazards.MaxObjects)break;
-                if(obj is not IEventObj ev||!hazardRules.Any(h=>h.Oid==ev.BaseId))continue;
+                if(obj is not IEventObj ev||!eventOids.Contains(ev.BaseId))continue;
                 try{if(ReadUcobEvent(ev,client.TerritoryType) is {} sample)hazardSamples.Add(sample);}catch(Exception){}
             }
         }
         var hazardLines=UcobHazards.Frame(hazardRules.Length>0,client.TerritoryType,hazardRules,hazardSamples);
+        var objectiveLines=UcobObjectives.Frame(objectiveRules.Length>0,client.TerritoryType,objectiveRules,hazardSamples);
         var extraParty=extraRules.Any(r=>r.Trigger!=UcobTrigger.SharedSelfCast)?
             ReadUcobParty(extraRules.Any(r=>r.Trigger==UcobTrigger.Status),local!.GameObjectId):[];
         var extraLines=UcobPartyShared.Frame(extraRules.Length>0,client.TerritoryType,extraRules,extraCasts,extraParty,local?.GameObjectId??0);
-        var ruleLines=customLines.Concat(builtinLines).Concat(hazardLines).Concat(extraLines).Take(DrawEngine.MaxSegments).ToArray();
+        var ruleLines=customLines.Concat(builtinLines).Concat(hazardLines).Concat(extraLines).Concat(objectiveLines).Take(DrawEngine.MaxSegments).ToArray();
         var manualLines=ManualLines(config.Manual,manualCenter,manualFacing);
         var draftLines=preview?ManualLines([manualDraftActive?ManualDraft():manualDraft],manualCenter,manualFacing):[];
         var currentMap=new MapIdentity(client.TerritoryType,client.MapId);
@@ -283,7 +295,7 @@ public sealed class Plugin : IDalamudPlugin
         var address=ev.Address;var id=ev.GameObjectId;var oid=ev.BaseId;var center=ev.Position;
         bool kind=ev.ObjectKind==ObjectKind.EventObj;
         if(address==nint.Zero||id==0||!kind||zone!=UcobHazards.Territory||!DrawEngine.IsFinite(center)||
-            !UcobHazards.Catalog.Any(h=>h.Oid==oid))return null;
+            (!UcobHazards.Catalog.Any(h=>h.Oid==oid)&&!UcobObjectives.Catalog.Any(h=>h.Oid==oid)))return null;
         var native=(NativeGameObject*)address;
         var nativeId=(ulong)native->GetGameObjectId();
         var nativeOid=native->BaseId;
@@ -645,7 +657,7 @@ public sealed class Plugin : IDalamudPlugin
             ImGui.Image(wrap.Handle,new Vector2(64,64));FlowNext(22);
         }
         ImGui.BeginGroup();
-        ImGui.TextWrapped("v0.1.10.0｜機制視覺化工作台");
+        ImGui.TextWrapped("v0.1.11.0｜機制視覺化工作台");
         ImGui.TextWrapped($"主題：{Palette.Name}");
         ImGui.TextWrapped("本機觀察與自訂機制預覽");
         ImGui.EndGroup();
@@ -907,7 +919,7 @@ public sealed class Plugin : IDalamudPlugin
     void DrawModules()
     {
         Section("內建絕本｜7 場");
-        ImGui.TextWrapped("47 個已驗證來源的讀條幾何（15 既有、32 需原生讀條證明）及絕巴哈姆特 3 個已生成地面危害、8 個狀態／首段散開／共用讀條規則，不是完整機制。每場總開關和個別規則預設皆關閉，階段僅整理，非自動階段偵測。");
+        ImGui.TextWrapped("47 個已驗證來源的讀條幾何（15 既有、32 需原生讀條證明）及絕巴哈姆特 3 個已生成地面危害、8 個狀態／首段散開／共用讀條規則、2 個中立物件輪廓，不是完整機制。每場總開關和個別規則預設皆關閉，階段僅整理，非自動階段偵測。");
         if(ultimate.Error is {} error)ImGui.TextWrapped(error);
         foreach(var fight in ultimate.Fights)
         {
@@ -920,7 +932,7 @@ public sealed class Plugin : IDalamudPlugin
             }
             FlowNext();
             var ucob=fight.Territory==UcobHazards.Territory;
-            var fightSummary=ucob?$"{fight.Rules.Count()} 個讀條＋{UcobHazards.Catalog.Count} 個地面＋{UcobPartyShared.Catalog.Count} 個其他規則":$"{fight.Rules.Count()} 個讀條範圍";
+            var fightSummary=ucob?$"{fight.Rules.Count()} 個讀條＋{UcobHazards.Catalog.Count} 個地面＋{UcobPartyShared.Catalog.Count} 個其他＋{UcobObjectives.Catalog.Count} 個中立輪廓":$"{fight.Rules.Count()} 個讀條範圍";
             if(ImGui.TreeNode($"{fight.Name}（{fight.Code}）｜{fightSummary}"))
             {
                 foreach(var phase in fight.Phases)
@@ -928,10 +940,12 @@ public sealed class Plugin : IDalamudPlugin
                     ImGui.PushID(phase.Name);
                     var phaseHazards=ucob?UcobHazards.ForPhase(phase.Name).ToArray():[];
                     var phaseExtras=ucob?UcobPartyShared.ForPhase(phase.Name).ToArray():[];
-                    var phaseSummary=phaseExtras.Length>0?$"{phase.Rules.Count} 個讀條＋{phaseHazards.Length} 個地面＋{phaseExtras.Length} 個其他（共用另列）":phaseHazards.Length>0?$"{phase.Rules.Count} 個讀條＋{phaseHazards.Length} 個地面（共用另列）":phase.Rules.Count==0?"尚未實作":$"{phase.Rules.Count} 個讀條範圍";
+                    var phaseObjectives=ucob?UcobObjectives.ForPhase(phase.Name).ToArray():[];
+                    var phaseSummary=phaseObjectives.Length>0?$"{phase.Rules.Count} 個讀條＋{phaseHazards.Length} 個地面＋{phaseExtras.Length} 個其他＋{phaseObjectives.Length} 個中立（共用另列）":phaseExtras.Length>0?$"{phase.Rules.Count} 個讀條＋{phaseHazards.Length} 個地面＋{phaseExtras.Length} 個其他（共用另列）":phaseHazards.Length>0?$"{phase.Rules.Count} 個讀條＋{phaseHazards.Length} 個地面（共用另列）":phase.Rules.Count==0?"尚未實作":$"{phase.Rules.Count} 個讀條範圍";
                     if(ImGui.TreeNode($"{phase.Name}｜{phaseSummary}"))
                     {
-                        if(phase.Rules.Count==0)ColoredWrap(Palette.Color(Palette.Muted),phaseExtras.Length>0?"無獨立讀條規則；其他規則另列。":phaseHazards.Length>0?"無獨立讀條規則；地面危害另列。":"此階段目前沒有可靠可用的規則。");
+                        if(phase.Rules.Count==0)ColoredWrap(Palette.Color(Palette.Muted),phaseObjectives.Length>0?"無獨立讀條規則；已觀察地面及中立物件另列。":phaseExtras.Length>0?"無獨立讀條規則；其他規則另列。":phaseHazards.Length>0?"無獨立讀條規則；地面危害另列。":"此階段目前沒有可靠可用的規則。");
+                        foreach(var h in phaseObjectives)ColoredWrap(Palette.Color(Palette.Muted),$"{h.Name}：下方中立物件規則統一開關；不代表安全或可使用。");
                         foreach(var h in phaseExtras)ColoredWrap(Palette.Color(Palette.Muted),$"{h.Name}：下方其他規則統一開關；只顯示已觀察條件。");
                         foreach(var h in phaseHazards)ColoredWrap(Palette.Color(Palette.Muted),$"{h.Name}：下方地面規則統一開關；不做階段辨識。");
                         foreach(var r in phase.Rules)
@@ -976,6 +990,19 @@ public sealed class Plugin : IDalamudPlugin
                     }
                     ImGui.TreePop();
                 }
+                if(ucob&&ImGui.TreeNode("中立實體輪廓｜2 項（不是安全區或危害）"))
+                {
+                    foreach(var h in UcobObjectives.Catalog)
+                    {
+                        ImGui.PushID(h.Key);
+                        bool on=config.EnabledUcobObjectives.Contains(h.Key);
+                        if(ImGui.Checkbox("##neutral-objective",ref on)){if(on)config.EnabledUcobObjectives.Add(h.Key);else config.EnabledUcobObjectives.Remove(h.Key);Save();}
+                        FlowNext();ImGui.TextWrapped($"{h.Phases}｜{h.Name}　半徑 {h.Radius} yalms（淺青輪廓）");
+                        ColoredWrap(Palette.Color(Palette.Muted),"只標示已存在且狀態一致的物件輪廓；不表示安全、危險、目前可淨化或分配給任何隊友。");
+                        ImGui.PopID();
+                    }
+                    ImGui.TreePop();
+                }
                 ImGui.TreePop();
             }
             ImGui.PopID();
@@ -1000,8 +1027,47 @@ public sealed class Plugin : IDalamudPlugin
             ImGui.PopID();
         }
     }
+    void DrawCatalogEvidence()
+    {
+        if(!ImGui.CollapsingHeader("外部目錄證據（唯讀，不是圖形）"))return;
+        ImGui.TextWrapped("先自行開啟有權使用的本機 catalog.json，複製完整 JSON，再按下方匯入。只在此視窗的記憶體預覽，不讀取檔案、不上傳、不儲存資料、不建立或啟用規則。");
+        ImGui.TextWrapped("只接受目錄 Version 1、Zones、Territory、Entries，以及 Kind／Id／Name／Icon。目錄沒有尺寸、位置、觸發器或階段；Kind 原值未知，不當成技能或狀態。");
+        if(ImGui.Button("從剪貼簿匯入目錄 JSON"))
+        {
+            if(CatalogEvidence.TryImport(ImGui.GetClipboardText(),out var imported,out var error))
+            {catalogEvidence=imported;catalogZone=null;catalogSearch="";catalogPage=0;catalogFilterDirty=true;catalogMessage="匯入唯讀目錄成功。";}
+            else catalogMessage=error+" 保留原本預覽。";
+        }
+        FlowNext();if(ImGui.Button("清除目錄預覽")){catalogEvidence=null;catalogZone=null;catalogSearch="";catalogPage=0;catalogFiltered=[];catalogFilterDirty=true;catalogMessage="已清除。";}
+        if(catalogMessage.Length>0)ImGui.TextWrapped(catalogMessage);
+        if(catalogEvidence is not {} evidence)return;
+        ImGui.TextWrapped($"來源版本（原值） {evidence.Version}｜{evidence.Rows.Count:N0} 筆｜已去除完全相同的重複 {evidence.DuplicateCount:N0} 筆");
+        FieldLabel("唯讀目錄區域");
+        if(ImGui.BeginCombo("##外部區域",catalogZone is uint id?ZoneName(id):"所有區域"))
+        {
+            if(ImGui.Selectable("所有區域",catalogZone is null)){catalogZone=null;catalogPage=0;catalogFilterDirty=true;}
+            foreach(var zone in evidence.Rows.Select(r=>r.Territory).Distinct())
+                if(ImGui.Selectable($"{ZoneName(zone)}##external-{zone}",catalogZone==zone)){catalogZone=zone;catalogPage=0;catalogFilterDirty=true;}
+            ImGui.EndCombo();
+        }
+        FieldLabel("搜尋名稱或完整 ID／Kind／Icon");
+        if(ImGui.InputText("##外部搜尋",ref catalogSearch,256)){catalogPage=0;catalogFilterDirty=true;}
+        if(catalogFilterDirty){catalogFiltered=evidence.Filter(catalogZone,catalogSearch).ToArray();catalogFilterDirty=false;}
+        var filtered=catalogFiltered;
+        int pages=Math.Max(1,(filtered.Length+CatalogEvidence.PageSize-1)/CatalogEvidence.PageSize);
+        catalogPage=Math.Clamp(catalogPage,0,pages-1);
+        if(ImGui.Button("上一頁##外部目錄")&&catalogPage>0)catalogPage--;
+        FlowNext();if(ImGui.Button("下一頁##外部目錄")&&catalogPage+1<pages)catalogPage++;
+        ImGui.TextWrapped($"第 {catalogPage+1}/{pages} 頁｜{filtered.Length:N0} 筆符合");
+        foreach(var row in filtered.Skip(catalogPage*CatalogEvidence.PageSize).Take(CatalogEvidence.PageSize))
+        {
+            ImGui.TextWrapped($"區域 {row.Territory}｜Kind {row.Kind}｜ID {row.Id}｜Icon {row.Icon}");
+            ImGui.PushTextWrapPos();ImGui.TextUnformatted(row.Name);ImGui.PopTextWrapPos();ImGui.Separator();
+        }
+    }
     void DrawLibrary()
     {
+        DrawCatalogEvidence();
         Section("圖形範本和分享");
         ImGui.TextWrapped("幾何範本不提供未核實的副本技能 ID。");
         foreach(var template in ModuleLibrary.Templates)
