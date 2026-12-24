@@ -3,8 +3,8 @@
     "Author": "Xaiver",
     "Name": "Xaiver Draw",
     "InternalName": "XaiverDraw",
-    "AssemblyVersion": "0.1.5.0",
-    "Description": "三款精緻主題、液態玻璃分層與統一首頁及工作區樣式；保留即時地圖、戰鬥紀錄、七絕15條初版規則（3條僅初始）；實機外觀待驗。",
+    "AssemblyVersion": "0.1.6.0",
+    "Description": "設定同頁、字級統一與窄窗自適應；即時地圖增加附近角色/NPC、分類篩選和視野縮放。保留七絕15條讀條規則；實機待驗。",
     "ApplicableVersion": "any",
     "RepoUrl": "https://github.com/Xeagate/XaiverDraw",
     "Tags": [
@@ -16,12 +16,12 @@
     "LoadSync": false,
     "CanUnloadAsync": false,
     "LoadPriority": 0,
-    "IconUrl": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.5.0/icon.png",
+    "IconUrl": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.6.0/icon.png",
     "Punchline": "繁中自訂戰鬥讀條輪廓預覽",
     "AcceptsFeedback": true,
-    "DownloadLinkInstall": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.5.0/XaiverDraw.zip",
-    "DownloadLinkUpdate": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.5.0/XaiverDraw.zip",
-    "LastUpdate": 1798087679,
+    "DownloadLinkInstall": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.6.0/XaiverDraw.zip",
+    "DownloadLinkUpdate": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.6.0/XaiverDraw.zip",
+    "LastUpdate": 1798088481,
     "IsHide": false,
     "IsTestingExclusive": false
   }

@@ -15,6 +15,6 @@ with zipfile.ZipFile(package) as z:
     manifest=json.loads(z.read('XaiverDraw.json'))
     assert manifest['InternalName']=='XaiverDraw'
     assert manifest['DalamudApiLevel']==15
-    assert manifest['AssemblyVersion']=='0.1.5.0'
+    assert manifest['AssemblyVersion']=='0.1.6.0'
     assert not any(n.startswith(('Dalamud.', 'FFXIVClientStructs.')) for n in names)
     print('PASS zip CRC/path/required assemblies/version/API15/host dependency isolation')

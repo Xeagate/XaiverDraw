@@ -2,7 +2,7 @@ using System.Numerics;
 
 namespace XaiverDraw.Core;
 
-public enum ActorKind { Self, Party, Hostile }
+public enum ActorKind { Self, Party, Hostile, OtherPlayer, FriendlyNpc }
 public sealed record MapActor(ulong Id,ActorKind Kind,Vector3 Position,float Facing,bool Dead,bool Casting,uint Action=0,string Alias="",float Hp=-1)
 {
     public bool Valid => Id!=0 && Enum.IsDefined(Kind) && DrawEngine.IsFinite(Position) && float.IsFinite(Facing);
@@ -43,6 +43,18 @@ public sealed class MapView
         float old=Zoom;SetZoom(old*multiplier);
         if(!Follow)Center=Clamp(Center+cursorOffset/old-cursorOffset/Zoom);
     }
+    public bool Fit(IEnumerable<MapActor> actors,Vector2 viewport)
+    {
+        if(!Finite(viewport)||viewport.X<=48||viewport.Y<=48)return false;
+        var values=actors.Where(a=>a.Valid).Select(a=>new Vector2(a.Position.X,a.Position.Z)).ToArray();
+        if(values.Length<2)return false;
+        var low=values.Aggregate(Vector2.Min);var high=values.Aggregate(Vector2.Max);
+        var span=Vector2.Max(high-low,new Vector2(10));
+        if(!Finite(span))return false;
+        Follow=false;Center=Clamp((low+high)/2);
+        SetZoom(Math.Min((viewport.X-40)/span.X,(viewport.Y-40)/span.Y));
+        return true;
+    }
     public Vector2 Screen(Vector2 world,Vector2 screenCenter)=>screenCenter+(world-Center)*Zoom;
     static Vector2 Clamp(Vector2 v)=>Vector2.Clamp(v,new(-MaxCenter),new(MaxCenter));
     static bool Finite(Vector2 v)=>float.IsFinite(v.X)&&float.IsFinite(v.Y);
@@ -54,8 +66,17 @@ public sealed class MapRecording
     public const double Interval=.2;
     readonly List<MapFrame> frames=[];
     public IReadOnlyList<MapFrame> Frames=>frames;
-    public static IReadOnlyList<MapActor> Normalize(IEnumerable<MapActor> actors)=>actors
-        .Where(a=>a.Valid).OrderBy(a=>a.Kind).DistinctBy(a=>a.Id).Take(MaxActors).ToArray();
+    static int Priority(ActorKind kind)=>kind switch{ActorKind.Self=>0,ActorKind.Party=>1,ActorKind.Hostile=>2,_=>3};
+    public static IReadOnlyList<MapActor> Normalize(IEnumerable<MapActor> actors)
+    {
+        var valid=actors.Where(a=>a.Valid).OrderBy(a=>Priority(a.Kind)).DistinctBy(a=>a.Id).ToArray();
+        var origin=valid.FirstOrDefault(a=>a.Kind==ActorKind.Self)?.Position??Vector3.Zero;
+        return valid.OrderBy(a=>Priority(a.Kind)).ThenBy(a=>Vector2.DistanceSquared(new(a.Position.X,a.Position.Z),new(origin.X,origin.Z)))
+            .Take(MaxActors).ToArray();
+    }
+    public static bool Visible(MapActor actor,bool party,bool hostile,bool otherPlayers,bool friendlyNpc,bool dead)
+        => actor.Valid && (!actor.Dead||dead||actor.Kind==ActorKind.Self) && (actor.Kind switch
+        {ActorKind.Self=>true,ActorKind.Party=>party,ActorKind.Hostile=>hostile,ActorKind.OtherPlayer=>otherPlayers,ActorKind.FriendlyNpc=>friendlyNpc,_=>false});
     public void Clear()=>frames.Clear();
     public bool Capture(bool enabled,MapIdentity id,double now,IEnumerable<MapActor> actors,IEnumerable<Cast> casts,IEnumerable<StyledSegment> rules)
     {

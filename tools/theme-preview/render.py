@@ -34,7 +34,7 @@ for name,values in re.findall(r'new ThemePalette\("([^"]+)",([^\n]+)\)',raw):
         k=(y-207)/106;c=tuple(round(a*(1-k)+b*k) for a,b in zip(raised,surface))
         d.line((20,y,830,y),fill=c)
     d.line((27,207,821,207),fill=secondary,width=1)
-    im.paste(icon,(28,222),icon);t(120,218,'Xaiver Draw',accent,title);t(120,250,'v0.1.5.0｜繁中機制視覺化工作台',text,small);t(120,269,'唯讀・本機觀察・原創資料模組',muted,small);t(120,288,name,secondary,small)
+    im.paste(icon,(28,222),icon);t(120,218,'Xaiver Draw',accent,title);t(120,250,'v0.1.6.0｜繁中機制視覺化工作台',text,small);t(120,269,'唯讀・本機觀察・原創資料模組',muted,small);t(120,288,name,secondary,small)
     t(18,325,'工作區',accent,body);t(18,347,'選擇要開啟的工具',muted,small)
     cards=[('01  模組','絕本分階段與自訂規則'),('02  快速繪圖','新增讀條規則或手動畫布'),('03  戰鬥記錄','本機觀察、篩選及匯出'),('04  即時戰場','地圖、角色與回放'),('05  資料庫','觀察技能、圖形範本與分享'),('06  設定','主題配色與功能說明')]
     for i,(heading,detail) in enumerate(cards):

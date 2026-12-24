@@ -28,5 +28,20 @@ assert "ImGui.SetNextWindowSize(new Vector2(850,700)" in s
 assert "ImGui.PushStyleColor" in theme and "ImGui.PopStyleColor(colors)" in theme and "ImGui.PushStyleVar" in theme and "ImGui.PopStyleVar(vars)" in theme
 assert "GetStyle()" not in theme and "Font" not in theme
 assert "ThemePalette.SafeIndex(config.Theme)" in s and "config.Theme=theme;Save()" in s
+assert "pi.UiBuilder.OpenConfigUi+=OpenSettingsPage" in s and "pi.UiBuilder.OpenConfigUi-=OpenSettingsPage" in s
+assert 'ImGui.Button("設定與說明"))OpenSettingsPage()' in s and 'if(entry.dest==6)OpenSettingsPage()' in s
+assert "if(navigation.SettingsOpen)" in s and "CloseSettingsPage(false)" in s and "CloseSettingsPage(true)" in s
+assert 'OpenPopup("設定")' not in s and 'BeginPopupModal("設定")' not in s and 'OpenPopup("首頁設定")' not in s and 'BeginPopupModal("首頁設定")' not in s
+assert s.count("DrawHelp();")==1
+assert "ImGui.SetWindowFontScale(ReadingLayout.Scale(config.ReadingScale))" in s
+assert "MatchChildReadingScale()" in s and "ReadingLayout.ChildScale(workspaceFontSize,ImGui.GetFontSize())" in s
+assert "ReadingLayout.CardColumns(" in s and "ReadingLayout.Split(" in s and "ReadingLayout.LogTableWidth(" in s
+assert "ImGui.GetFrameHeight()" in s and "dl.AddText(ImGui.GetFont(),ImGui.GetFontSize()" in s
+assert "ImGui.SmallButton(" not in s and "FontGlobalScale" not in s and "SetGlobalFontScale" not in s
+assert "config.ReadingScale=ReadingLayout.Scale(scale);Save()" in s
+assert "Independent map-only enumeration" in s and "obj is IPlayerCharacter" in s and "ObjectKind.EventNpc" in s
+assert 'ActorKind.OtherPlayer,$"附近玩家' in s and "ActorKind.FriendlyNpc" in s
+assert "MapRecording.Visible(marker,showParty,showHostile,showNearbyPlayers,showFriendlyNpc,showDead)" in s
+assert "mapView.Fit(markers.Where(MapMarkerVisible),size)" in s
 assert "member.Name" not in s and "ContentId" not in s and "obj.Name" not in s
 print('PASS actual entry-point wiring, module gates, observed map/fight source and anonymized local export boundary')
