@@ -1,0 +1,27 @@
+[
+  {
+    "Author": "Xaiver",
+    "Name": "Xaiver Draw",
+    "InternalName": "XaiverDraw",
+    "AssemblyVersion": "0.1.0.0",
+    "Description": "依區域與敵方讀條技能 ID 顯示自行設定的幾何輪廓，僅視覺預覽，無自動操作。 初版：遊戲內投影、中文字型及卸載尚待實機驗收。",
+    "ApplicableVersion": "any",
+    "Tags": [
+      "overlay",
+      "visualization"
+    ],
+    "DalamudApiLevel": 15,
+    "LoadRequiredState": 0,
+    "LoadSync": false,
+    "CanUnloadAsync": false,
+    "LoadPriority": 0,
+    "Punchline": "繁中自訂戰鬥讀條輪廓預覽",
+    "AcceptsFeedback": true,
+    "RepoUrl": "https://github.com/Xeagate/XaiverDraw",
+    "DownloadLinkInstall": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.0.0/XaiverDraw.zip",
+    "DownloadLinkUpdate": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.0.0/XaiverDraw.zip",
+    "LastUpdate": 1798085104,
+    "IsHide": false,
+    "IsTestingExclusive": false
+  }
+]

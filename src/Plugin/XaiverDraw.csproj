@@ -1,0 +1,9 @@
+<Project Sdk="Dalamud.NET.Sdk/15.0.0">
+<PropertyGroup>
+<Version>0.1.0</Version><AssemblyName>XaiverDraw</AssemblyName><RootNamespace>XaiverDraw</RootNamespace>
+<Author>Xaiver</Author><Name>Xaiver Draw</Name><Punchline>繁中自訂戰鬥讀條輪廓預覽</Punchline>
+<Description>依區域與敵方讀條技能 ID 顯示自行設定的幾何輪廓，僅視覺預覽，無自動操作。</Description>
+<DalamudApiLevel>15</DalamudApiLevel><ImplicitUsings>enable</ImplicitUsings>
+</PropertyGroup>
+<ItemGroup><ProjectReference Include="../Core/XaiverDraw.Core.csproj" /></ItemGroup>
+</Project>

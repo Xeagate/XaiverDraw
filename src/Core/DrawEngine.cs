@@ -1,0 +1,66 @@
+using System.Numerics;
+
+namespace XaiverDraw.Core;
+public enum Shape { Circle, Ring, Cone, Rectangle }
+public sealed record Rule(uint Territory, uint Action, Shape Shape, float Radius = 10, float Inner = 5,
+    float Angle = 90, float Width = 6, float Length = 15, bool Enabled = true)
+{
+    public bool Valid => Territory is > 0 and <= int.MaxValue && Action is > 0 and <= int.MaxValue && GeometryValid;
+    public bool GeometryValid => Enum.IsDefined(Shape) && Finite(Radius, .5f, 100) &&
+        Finite(Inner, 0, 100) && (Shape != Shape.Ring || Inner >= .5f && Inner < Radius) &&
+        Finite(Angle, 1, 360) && Finite(Width, .5f, 100) && Finite(Length, .5f, 100);
+    static bool Finite(float x, float min, float max) => float.IsFinite(x) && x >= min && x <= max;
+}
+public record Cast(uint Territory, uint Action, ulong ObjectId, bool Enemy, bool Casting, bool NativeAction,
+    Vector3 Center, float Facing, float Current, float Total);
+public record Segment(Vector3 A, Vector3 B);
+public static class DrawEngine
+{
+    public const int MaxRules = 256, MaxActors = 64;
+    public static bool IsFinite(Vector3 p) => float.IsFinite(p.X) && float.IsFinite(p.Y) && float.IsFinite(p.Z);
+    public static bool Matches(Rule r, Cast c) => r.Enabled && r.Valid && c.Enemy && c.Casting && c.NativeAction &&
+        c.ObjectId != 0 && c.Territory == r.Territory && c.Action == r.Action &&
+        IsFinite(c.Center) && float.IsFinite(c.Facing) && float.IsFinite(c.Current) && float.IsFinite(c.Total) &&
+        c.Current >= 0 && c.Total > 0 && c.Current < c.Total;
+    public static IReadOnlyList<Segment> Geometry(Rule r, Vector3 center, float facing)
+    {
+        if (!r.GeometryValid || !IsFinite(center) || !float.IsFinite(facing)) return [];
+        // FFXIV world yaw zero points +Z; positive yaw turns toward +X.
+        Vector3 P(float side, float forward) => center + new Vector3(
+            MathF.Cos(facing) * side + MathF.Sin(facing) * forward, .04f,
+            -MathF.Sin(facing) * side + MathF.Cos(facing) * forward);
+        Vector3 At(float radius, float angle) => P(MathF.Sin(angle)*radius, MathF.Cos(angle)*radius);
+        var lines = new List<Segment>();
+        void Arc(float radius, float start, float span, int n) {
+            for(int i=0;i<n;i++) lines.Add(new(At(radius,start+span*i/n),At(radius,start+span*(i+1)/n)));
+        }
+        switch(r.Shape) {
+            case Shape.Circle: Arc(r.Radius,0,MathF.Tau,64); break;
+            case Shape.Ring: Arc(r.Radius,0,MathF.Tau,64); Arc(r.Inner,0,MathF.Tau,64); break;
+            case Shape.Cone:
+                float span=r.Angle*MathF.PI/180;
+                Arc(r.Radius,-span/2,span,Math.Max(2,(int)Math.Ceiling(64*r.Angle/360)));
+                if(r.Angle<360) { lines.Add(new(P(0,0),At(r.Radius,-span/2))); lines.Add(new(P(0,0),At(r.Radius,span/2))); }
+                break;
+            case Shape.Rectangle:
+                var corners = new[]{P(-r.Width/2,0),P(r.Width/2,0),P(r.Width/2,r.Length),P(-r.Width/2,r.Length)};
+                for(int i=0;i<4;i++) lines.Add(new(corners[i],corners[(i+1)%4]));
+                break;
+        }
+        return lines;
+    }
+    // A fresh snapshot every draw: no lingering cast or preview after context disappears.
+    public static IReadOnlyList<Segment> Frame(bool active, uint territory, IEnumerable<Rule> rules, IEnumerable<Cast> casts,
+        Rule? preview = null, Vector3? previewCenter = null, float previewFacing = 0)
+    {
+        if (!active || territory==0) return [];
+        var result = new List<Segment>();
+        var selected = rules.Take(MaxRules).Where(r=>r.Valid && r.Enabled && r.Territory==territory)
+            .GroupBy(r=>r.Action).ToDictionary(g=>g.Key,g=>g.First());
+        foreach(var cast in casts.Take(MaxActors).DistinctBy(c=>c.ObjectId))
+            if(cast.Territory==territory && selected.TryGetValue(cast.Action,out var r) && Matches(r,cast))
+                result.AddRange(Geometry(r,cast.Center,cast.Facing));
+        if(preview is not null && previewCenter.HasValue) result.AddRange(Geometry(preview,previewCenter.Value,previewFacing));
+        return result;
+    }
+}

@@ -1,0 +1,14 @@
+{
+  "Author": "Xaiver",
+  "Name": "Xaiver Draw",
+  "InternalName": "XaiverDraw",
+  "AssemblyVersion": "0.1.0.0",
+  "Description": "依區域與敵方讀條技能 ID 顯示自行設定的幾何輪廓，僅視覺預覽，無自動操作。",
+  "Punchline": "繁中自訂戰鬥讀條輪廓預覽",
+  "DalamudApiLevel": 15,
+  "ApplicableVersion": "any",
+  "Tags": ["overlay", "visualization"],
+  "LoadRequiredState": 0,
+  "LoadSync": false,
+  "CanUnloadAsync": false
+}
