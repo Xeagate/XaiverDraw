@@ -7,7 +7,7 @@ internal sealed class SplatoonReferenceUi
     SplatoonLayoutInventory? inventory;string message="",search="";uint zone;
     int page,selected=-1,elementPage;
     static string ZoneName(uint z)=>z switch{733=>"絕巴哈姆特（733）",887=>"絕亞歷山大（887）",968=>"絕龍詩（968）",1238=>"絕伊甸（1238）",1363=>"絕妖星亂舞（1363）",_=>"五絕"};
-    public void Draw(Action<Rule> beginSketch,Func<uint,uint[],Rule,bool> canApplyReplay,Action<uint,uint[],Rule> applyReplay)
+    public void Draw(Action<Rule> beginSketch,Func<uint,uint[],Rule,bool> canApplyReplay,Action<uint,uint[],Rule> applyReplay,Action<Rule> saveNpcCandidate)
     {
         if(!ImGui.CollapsingHeader("Splatoon 本機五絕佈局（唯讀）"))return;
         ImGui.TextWrapped("只在你按下讀取時開啟本機 Splatoon DefaultConfig.json。只列五絕單區佈局，不讀腳本、不執行原始條件、不儲存、不上傳。原始開關只供參考，不會開啟 Xaiver 規則。");
@@ -25,7 +25,7 @@ internal sealed class SplatoonReferenceUi
         ImGui.SameLine();if(ImGui.Button("清除佈局預覽")){inventory=null;selected=-1;page=0;elementPage=0;search="";zone=0;message="已清除。";}
         if(message.Length>0)ImGui.TextWrapped(message);
         if(inventory is not {} data)return;
-        ImGui.TextWrapped($"{data.Layouts.Count} 佈局｜{data.ElementCount} 元素｜{data.SketchCount} 可複製幾何尺寸（不是已完成機制）｜排除其他／跨區 {data.OtherOrUnsafeLayouts}");
+        ImGui.TextWrapped($"{data.Layouts.Count} 佈局｜{data.ElementCount} 元素｜{data.SketchCount} 可複製幾何尺寸（不是已完成機制）｜{data.NpcRuleCount} NPC+讀條候選（尚未實機驗證）｜排除其他／跨區 {data.OtherOrUnsafeLayouts}");
         if(ImGui.BeginCombo("區域##splatoon",ZoneName(zone)))
         {
             foreach(uint z in SplatoonLayoutInventory.Territories.Prepend(0u))
@@ -61,6 +61,18 @@ internal sealed class SplatoonReferenceUi
                 if(ImGui.Button("複製尺寸到手動畫布草稿"))beginSketch(sketch);
                 if(canApplyReplay(layout.Territory,item.e.ObservedCastIds,sketch)&&ImGui.Button("套用尺寸到相符回放草稿"))
                     applyReplay(layout.Territory,item.e.ObservedCastIds,sketch);
+            }
+            if(item.e.NpcRule is {} candidate)
+            {
+                ImGui.TextWrapped($"本機限定 NPC 名稱 ID {candidate.RequiredNpcNameId}＋讀條 {candidate.Action}；尚未核對戰鬥。");
+                if(ImGui.Button("另存停用的 NPC 讀條規則"))ImGui.OpenPopup("確認本機規則");
+                if(ImGui.BeginPopupModal("確認本機規則"))
+                {
+                    ImGui.TextWrapped("只新增本機停用規則；請先用回放核對再啟用。不匯入原始腳本、顏色或其他條件。");
+                    if(ImGui.Button("確認另存")){saveNpcCandidate(candidate);ImGui.CloseCurrentPopup();}
+                    ImGui.SameLine();if(ImGui.Button("取消"))ImGui.CloseCurrentPopup();
+                    ImGui.EndPopup();
+                }
             }
             ImGui.PopID();
         }

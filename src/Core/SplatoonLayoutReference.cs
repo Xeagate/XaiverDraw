@@ -4,7 +4,7 @@ namespace XaiverDraw.Core;
 
 // Local-only inspection of a deliberately tiny subset of external layout data.
 // A draft is geometry only, not a translation of the original mechanic.
-public sealed record SplatoonElementReference(string Name,bool SourceEnabled,int Type,uint[] ObservedCastIds,Rule? Sketch,string Note);
+public sealed record SplatoonElementReference(string Name,bool SourceEnabled,int Type,uint[] ObservedCastIds,Rule? Sketch,string Note,Rule? NpcRule=null);
 public sealed record SplatoonLayoutReference(uint Territory,string Group,string Name,bool SourceEnabled,IReadOnlyList<SplatoonElementReference> Elements,string Note);
 public sealed class SplatoonLayoutInventory
 {
@@ -13,6 +13,7 @@ public sealed class SplatoonLayoutInventory
     public IReadOnlyList<SplatoonLayoutReference> Layouts {get;}
     public int OtherOrUnsafeLayouts {get;}
     public int ElementCount=>Layouts.Sum(l=>l.Elements.Count);
+    public int NpcRuleCount=>Layouts.Sum(l=>l.Elements.Count(e=>e.NpcRule is not null));
     public int SketchCount=>Layouts.Sum(l=>l.Elements.Count(e=>e.Sketch is not null));
     private SplatoonLayoutInventory(List<SplatoonLayoutReference> layouts,int other){Layouts=layouts.AsReadOnly();OtherOrUnsafeLayouts=other;}
     static bool ReadUnique(JsonElement e)
@@ -52,7 +53,7 @@ public sealed class SplatoonLayoutInventory
         }
         return result.Distinct().ToArray();
     }
-    static SplatoonElementReference Element(JsonElement e)
+    static SplatoonElementReference Element(JsonElement e,uint zone,bool layoutSafe)
     {
         var name=Display(e,"Name");bool enabled=TryBool(e,"Enabled",out bool on)&&on;
         int type=Number(e,"type");float radius=Scalar(e,"radius");var ids=CastIds(e);
@@ -71,7 +72,7 @@ public sealed class SplatoonLayoutInventory
             if(min>=-180&&max<=180&&Math.Abs(min+max)<.0001f&&max-min is >=1 and <=360)
                 sketch=new(0,0,Shape.Cone,Radius:radius,Angle:max-min,Enabled:false,Label:"Splatoon 圖形草稿");
         }
-        return new(name,enabled,type,ids,sketch,sketch is null?"尺寸／類型無法安全轉換，只列參考。":"可複製幾何尺寸；原始位置與條件不轉換。");
+        return new(name,enabled,type,ids,sketch,sketch is null?"尺寸／類型無法安全轉換，只列參考。":"可複製幾何尺寸；原始位置與條件不轉換。",layoutSafe?SplatoonNpcRule.TryDraft(e,zone,ids,sketch):null);
     }
     public static bool TryRead(Stream source,out SplatoonLayoutInventory? inventory,out string error)
     {
@@ -95,10 +96,11 @@ public sealed class SplatoonLayoutInventory
                 if(!ReadUnique(l)||!TryBool(l,"Enabled",out bool enabled)||!l.TryGetProperty("ElementsL",out var elements)||
                     elements.ValueKind!=JsonValueKind.Array||elements.GetArrayLength()>MaxElements-count)return false;
                 var rows=new List<SplatoonElementReference>();
+                bool layoutSafe=SplatoonNpcRule.LayoutSafe(l,elements);
                 foreach(var e in elements.EnumerateArray())
                 {
                     if(e.ValueKind!=JsonValueKind.Object)return false;
-                    rows.Add(Element(e));count++;
+                    rows.Add(Element(e,zone,layoutSafe));count++;
                 }
                 var notes=new List<string>();
                 if(!Off(l,"UseTriggers"))notes.Add("觸發");

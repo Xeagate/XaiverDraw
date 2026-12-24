@@ -97,3 +97,11 @@ assert all(x not in ui for x in ['File.Write','File.Delete','HttpClient','Proces
 assert 'canApplyReplay(layout.Territory,item.e.ObservedCastIds,sketch)' in ui
 assert 'ReplayEditing.CopyGeometry(draft,sourceTerritory,ids,sketch)' in s and 'applyReplay(layout.Territory,item.e.ObservedCastIds,sketch)' in ui
 print('PASS local-only Splatoon data and same-zone/action replay geometry gates')
+
+assert 'SaveSplatoonNpcCandidate' in s and 'GetExcelSheet<BNpcName>().TryGetRow(candidate.RequiredNpcNameId' in s
+assert 'GetExcelSheet<TerritoryType>().TryGetRow(candidate.Territory' in s and 'GetExcelSheet<Lumina.Excel.Sheets.Action>().TryGetRow(candidate.Action' in s
+assert 'npc.NameId==npcNameId' in s and 'npc.GameObjectId==snapshot.ObjectId' in s and 'snapshot with{NpcNameId=npcNameId}' in s
+assert 'SplatoonNpcRule.SaveCandidate(candidate,sheets,config.Rules)' in s and 'candidate.RequiredNpcNameId' in s
+assert '確認另存' in ui and 'saveNpcCandidate(candidate)' in ui
+assert 'OrderByDescending(r=>r.RequiredNpcNameId!=0)' in s
+print('PASS local disabled NPC rule save, actual NameId snapshot and replay selection')
