@@ -17,10 +17,18 @@ jobs:
       - name: Core tests
         run: dotnet run --project tests/Draw.Tests.csproj -c Release
       - name: Wiring audit
-        run: python tests/verify_wiring.py
+        run: python -X utf8 tests/verify_wiring.py
       - name: API15 references
         run: |
           Invoke-WebRequest -Uri https://goatcorp.github.io/dalamud-distrib/latest.zip -OutFile latest.zip
           Expand-Archive -Force latest.zip -DestinationPath "$env:AppData\XIVLauncher\addon\Hooks\dev"
       - name: Build candidate (not a release)
         run: dotnet build src/Plugin/XaiverDraw.csproj -c Release
+      - name: Verify actual candidate package
+        run: python -X utf8 tests/verify_package.py src/Plugin/bin/Release/XaiverDraw/latest.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: XaiverDraw-0.1.12-DEV-TEST-NOT-A-RELEASE
+          path: src/Plugin/bin/Release/XaiverDraw/latest.zip
+          if-no-files-found: error
+          retention-days: 7
