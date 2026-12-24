@@ -1,5 +1,8 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Textures;
+using Dalamud.Utility;
+using Lumina.Excel.Sheets;
 using Dalamud.Configuration;
 using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.ClientState.Objects.Enums;
@@ -28,6 +31,18 @@ public sealed class Plugin : IDalamudPlugin
     readonly ICommandManager commands;
     readonly ICondition condition;
     readonly Config config;
+    readonly IDataManager data;
+    readonly ITextureProvider textures;
+    readonly IPartyList party;
+    readonly MapView mapView=new();
+    readonly MapRecording mapRecording=new();
+    MapIdentity? mapIdentity, loadedIdentity;
+    MapProjection? mapProjection;
+    ISharedImmediateTexture? mapTexture;
+    string mapNote="";
+    bool mapCapture, replay, showParty=true,showHostile=true,showDead,showLabels=true,showFacing=true,showMapTexture=true;
+    int replayIndex;
+
     readonly ObservationBuffer observation=new();
     readonly RuleFrames frames=new();
     readonly System.Diagnostics.Stopwatch elapsed=System.Diagnostics.Stopwatch.StartNew();
@@ -46,23 +61,25 @@ public sealed class Plugin : IDalamudPlugin
     static readonly string[] Shapes=["圓形","圓環","扇形","長方形","線段","塔形標記","雷射示意","擊退方向示意"];
     static readonly string[] Anchors=["施法者","自己","已觀察讀條目標","固定世界座標"];
     const uint RuleColor=0xFF67A4FF, PreviewColor=0xFFE4D77A, ManualColor=0xFFFFA875;
-    public Plugin(IDalamudPluginInterface pi, IClientState client, IObjectTable objects, IGameGui gui, ICommandManager commands, ICondition condition)
+    public Plugin(IDalamudPluginInterface pi, IClientState client, IObjectTable objects, IGameGui gui, ICommandManager commands, ICondition condition,IDataManager data,ITextureProvider textures,IPartyList party)
     {
-        this.pi=pi; this.client=client; this.objects=objects; this.gui=gui; this.commands=commands; this.condition=condition;
+        this.pi=pi; this.client=client; this.objects=objects; this.gui=gui; this.commands=commands; this.condition=condition;this.data=data;this.textures=textures;this.party=party;
         config=pi.GetPluginConfig() as Config ?? new();
         var oldVersion=config.Version;
         config.Version=2;
         config.DisabledModules=(config.DisabledModules??[]).Where(k=>k is not null && k.Territory>0 && k.Name is {Length:>0 and <=48}).Distinct().Take(256).ToList();
         config.Rules=(config.Rules ?? []).Where(r=>r is not null).Select(r=>oldVersion<2?r with{Module="自訂",Label=r.Label??"",Color=RuleColor}:r).Where(r=>r.Valid).Take(DrawEngine.MaxRules).Distinct().ToList();
         config.Manual=(config.Manual ?? []).Where(s=>s is not null && s.Valid).Select(s=>oldVersion<2?s with{Geometry=s.Geometry with{Color=ManualColor}}:s).Take(Arena.MaxManual).ToList();
-        config.Zoom=float.IsFinite(config.Zoom)?Math.Clamp(config.Zoom,1,12):4;
+        config.Zoom=float.IsFinite(config.Zoom)?Math.Clamp(config.Zoom,MapView.MinZoom,MapView.MaxZoom):4;mapView.SetZoom(config.Zoom);
         commands.AddHandler("/xaiverdraw",new CommandInfo((_,_)=>Open()){HelpMessage="開啟 Xaiver Draw 機制工作台"});
         pi.UiBuilder.Draw+=Draw;
         pi.UiBuilder.OpenConfigUi+=Open;
         pi.UiBuilder.OpenMainUi+=Open;
         client.TerritoryChanged+=TerritoryChanged;
+        client.MapIdChanged+=MapChanged;
     }
-    void TerritoryChanged(uint _) { preview=false;manualWorld=false;selected=0;frames.Reset(); }
+    void TerritoryChanged(uint _) { preview=false;manualWorld=false;selected=0;frames.Reset();mapIdentity=null;loadedIdentity=null;mapTexture=null;mapProjection=null; }
+    void MapChanged(uint _) => TerritoryChanged(0);
     void Open() { if (!disposed) window=true; }
     static string CleanLabel(string? s) => string.IsNullOrWhiteSpace(s)?"未命名":s.Trim()[..Math.Min(48,s.Trim().Length)];
     Rule Draft()=>new((uint)Math.Max(0,territory),(uint)Math.Max(0,action),(Shape)shape,radius,inner,angle,width,length,true,CleanLabel(label),CleanLabel(moduleName),ImGui.ColorConvertFloat4ToU32(color),(Anchor)anchorType,fixedX,fixedY,fixedZ,ruleHeading,delay,duration);
@@ -71,24 +88,35 @@ public sealed class Plugin : IDalamudPlugin
     {
         if(disposed) return;
         var local=objects.LocalPlayer;
-        bool active=client.IsLoggedIn && !client.IsPvP && local is not null && !local.IsDead &&
+        bool mapActive=client.IsLoggedIn && !client.IsPvP && local is not null &&
             !condition[ConditionFlag.BetweenAreas] && !condition[ConditionFlag.BetweenAreas51] &&
             !condition[ConditionFlag.WatchingCutscene] && !condition[ConditionFlag.WatchingCutscene78];
+        bool active=mapActive && !local!.IsDead;
         var actors=new List<Cast>();
-        var idle=new List<Cast>();
-        if(active && (window || config.Enabled)) foreach(var obj in objects)
+        var markers=new List<MapActor>();
+        if(mapActive && window)
         {
-            if(obj is not IBattleNpc npc || (npc.StatusFlags & StatusFlags.Hostile) == 0 || npc.IsDead) continue;
+            markers.Add(new(local!.GameObjectId,ActorKind.Self,local.Position,local.Rotation,local.IsDead,false));
+            foreach(var member in party.Take(8))
+                if(member.GameObject is {} obj && obj.GameObjectId!=local.GameObjectId)
+                    markers.Add(new(obj.GameObjectId,ActorKind.Party,obj.Position,obj.Rotation,obj.IsDead,false));
+        }
+        var idle=new List<Cast>();
+        if(mapActive && (window || config.Enabled)) foreach(var obj in objects)
+        {
+            if(obj is not IBattleNpc npc || (npc.StatusFlags & StatusFlags.Hostile) == 0) continue;
+            if(window && markers.Count<MapRecording.MaxActors)markers.Add(new(npc.GameObjectId,ActorKind.Hostile,npc.Position,npc.Rotation,npc.IsDead,npc.IsCasting,npc.CastActionId));
+            if(npc.IsDead || !active)continue;
             var list=npc.IsCasting?actors:idle;
             if(list.Count>=DrawEngine.MaxActors) continue;
             var target=npc.IsCasting && npc.CastTargetObjectId!=0?objects.SearchById(npc.CastTargetObjectId):null;
             list.Add(new(client.TerritoryType,npc.CastActionId,npc.GameObjectId,true,npc.IsCasting,
                 npc.CastActionType==(byte)FFXIVClientStructs.FFXIV.Client.Game.ActionType.Action,npc.Position,npc.Rotation,npc.CurrentCastTime,npc.TotalCastTime,target?.Position,target?.Rotation));
-            if(actors.Count>=DrawEngine.MaxActors) break;
+            if(actors.Count>=DrawEngine.MaxActors && (!window || markers.Count>=MapRecording.MaxActors)) break;
         }
         actors.AddRange(idle.Take(DrawEngine.MaxActors-actors.Count));
         observation.Update(active && window && record,client.TerritoryType,actors,DateTimeOffset.Now);
-        var center=active?local!.Position:Vector3.Zero;
+        var center=mapActive?local!.Position:Vector3.Zero;
         var facing=active?local!.Rotation:0;
         var anchor=actors.Find(a=>a.ObjectId==selected);
         if(selected!=0 && anchor is null) selected=0;
@@ -98,10 +126,13 @@ public sealed class Plugin : IDalamudPlugin
         var ruleLines=frames.Draw(active && config.Enabled,client.TerritoryType,enabledRules,actors,center,facing,elapsed.Elapsed.TotalSeconds);
         var manualLines=ManualLines(config.Manual,manualCenter,manualFacing);
         var draftLines=preview?ManualLines([manualDraftActive?ManualDraft():manualDraft],manualCenter,manualFacing):[];
-        if(window) DrawSettings(active,center,actors,ruleLines,manualLines,draftLines);
+        var currentMap=new MapIdentity(client.TerritoryType,client.MapId);
+        var visibleMarkers=MapRecording.Normalize(markers);
+        mapRecording.Capture(mapActive && window && mapCapture && !replay,currentMap,elapsed.Elapsed.TotalSeconds,visibleMarkers,actors,ruleLines);
+        if(window) DrawSettings(mapActive,center,actors,visibleMarkers,currentMap,ruleLines,manualLines,draftLines);
         if(!window) {preview=false;manualWorld=false;}
         if(!active) manualWorld=false;
-        if(!window) record=false;
+        if(!window) {record=false;mapCapture=false;}
         if(!active) return;
         WorldLines(ruleLines);
         if(window && manualWorld) WorldLines(manualLines);
@@ -124,7 +155,7 @@ public sealed class Plugin : IDalamudPlugin
                 draw.AddLine(a,b,l.Color,2.5f);
         }
     }
-    void DrawSettings(bool active,Vector3 center,List<Cast> actors,IReadOnlyList<StyledSegment> rules,IReadOnlyList<StyledSegment> manual,IReadOnlyList<StyledSegment> draft)
+    void DrawSettings(bool active,Vector3 center,List<Cast> actors,IReadOnlyList<MapActor> markers,MapIdentity currentMap,IReadOnlyList<StyledSegment> rules,IReadOnlyList<StyledSegment> manual,IReadOnlyList<StyledSegment> draft)
     {
         ImGui.SetNextWindowSize(new Vector2(850,700),ImGuiCond.FirstUseEver);
         if(ImGui.Begin("Xaiver Draw｜機制工作台",ref window))
@@ -149,7 +180,7 @@ public sealed class Plugin : IDalamudPlugin
                     if(quickManual)DrawManual();else DrawRules();
                     ImGui.EndTabItem();
                 }
-                if(ImGui.BeginTabItem("即時戰場 Live Map")) { DrawMap(active,center,actors,rules,manual,draft); DrawActors(actors); ImGui.EndTabItem(); }
+                if(ImGui.BeginTabItem("即時戰場 Live Map")) { DrawMap(active,center,actors,markers,currentMap,rules,manual,draft); if(!replay)DrawActors(actors); ImGui.EndTabItem(); }
                 if(ImGui.BeginTabItem("戰鬥記錄 Fight Log")) { DrawObservations(); ImGui.EndTabItem(); }
                 if(ImGui.BeginTabItem("圖形資料庫 Library")) { DrawLibrary(); ImGui.EndTabItem(); }
                 ImGui.EndTabBar();
@@ -158,36 +189,108 @@ public sealed class Plugin : IDalamudPlugin
         }
         ImGui.End();
     }
-    void DrawMap(bool active,Vector3 center,List<Cast> actors,IReadOnlyList<StyledSegment> rules,IReadOnlyList<StyledSegment> manual,IReadOnlyList<StyledSegment> draft)
+    void LoadMap(MapIdentity identity)
     {
-        float zoom=config.Zoom;
-        if(ImGui.SliderFloat("縮放（像素／距離）",ref zoom,1,12,"%.1f")) {config.Zoom=zoom;Save();}
-        ImGui.SameLine(); if(ImGui.Button("重設")){config.Zoom=4;Save();}
-        ImGui.TextWrapped("上方為 -Z（固定方向），中央為自己。示意座標，不含地形、牆壁或安全區判定。");
-        var size=new Vector2(Math.Max(160,ImGui.GetContentRegionAvail().X),320);
+        if(loadedIdentity==identity)return;
+        loadedIdentity=identity;mapProjection=null;mapTexture=null;mapNote="示意圖：此區域沒有可驗證的地圖紋理。";
+        try
+        {
+            var sheet=data.GetExcelSheet<Map>();
+            if(!sheet.TryGetRow(identity.MapId,out var row) || row.TerritoryType.RowId!=identity.Territory || row.DiscoveryFlag!=0) return;
+            var projection=new MapProjection(identity,row.SizeFactor,row.OffsetX,row.OffsetY,row.Id.ExtractText());
+            if(!projection.Valid || projection.TexturePath is not {} path || !data.FileExists(path))return;
+            var display=MapUtil.WorldToMap(Vector2.Zero,row);
+            var normalized=(display-Vector2.One)*(row.SizeFactor/4096f);
+            if(Vector2.Distance(normalized,projection.WorldToUv(Vector2.Zero))>.0001f)return;
+            mapProjection=projection;mapTexture=textures.GetFromGame(path);mapNote="地圖載入中…暫以示意圖顯示。";
+        }
+        catch(Exception){mapProjection=null;mapTexture=null;mapNote="示意圖：地圖資料無法讀取。";}
+    }
+    void DrawMap(bool active,Vector3 center,List<Cast> actors,IReadOnlyList<MapActor> markers,MapIdentity currentMap,IReadOnlyList<StyledSegment> rules,IReadOnlyList<StyledSegment> manual,IReadOnlyList<StyledSegment> draft)
+    {
+        ImGui.TextWrapped("目前地圖／本機觀察回放。僅顯示已載入的角色與地圖，不推測未來機制。");
+        ImGui.Checkbox("記錄戰場（僅記憶體）",ref mapCapture);ImGui.SameLine();
+        if(ImGui.Button("清除錄製")){mapRecording.Clear();replay=false;replayIndex=0;}
+        ImGui.SameLine();ImGui.Text($"{mapRecording.Frames.Count}/{MapRecording.Capacity} 幀");
+        if(mapRecording.Frames.Count>0)
+        {
+            if(ImGui.Checkbox("回放模式（僅地圖）",ref replay)){replayIndex=mapRecording.Frames.Count-1;mapCapture=false;mapIdentity=null;}
+            if(replay)
+            {
+                mapCapture=false;
+                replayIndex=Math.Clamp(replayIndex,0,mapRecording.Frames.Count-1);
+                ImGui.SliderInt("回放時間軸（每格一筆觀察）",ref replayIndex,0,mapRecording.Frames.Count-1);
+                if(mapRecording.At(replayIndex) is {} frame)
+                {
+                    currentMap=frame.Identity;markers=frame.Actors;rules=frame.Rules;manual=[];draft=[];
+                    center=frame.Actors.FirstOrDefault(a=>a.Kind==ActorKind.Self)?.Position??Vector3.Zero;
+                    ImGui.Text($"回放：區域 {currentMap.Territory}／地圖 {currentMap.MapId}　{frame.Seconds-mapRecording.Frames[0].Seconds:F1} 秒");
+                    foreach(var cast in frame.Casts.Take(8))ImGui.Text($"觀察讀條 {cast.Action}　NPC {cast.ObjectId:X}　{Math.Max(0,cast.Total-cast.Current):F1} 秒");
+                }
+            }
+        }
+        Vector2 player=new(center.X,center.Z);
+        if(mapIdentity!=currentMap){mapIdentity=currentMap;mapView.Recenter(player);}
+        mapView.Track(player);
+        bool follow=mapView.Follow;
+        if(ImGui.Checkbox("跟隨自己",ref follow))mapView.SetFollow(follow,player);
+        ImGui.SameLine();if(ImGui.Button("回到中央"))mapView.Recenter(player);
+        float zoom=mapView.Zoom;
+        if(ImGui.SliderFloat("縮放（像素／距離）",ref zoom,MapView.MinZoom,MapView.MaxZoom,"%.1f")){mapView.SetZoom(zoom);config.Zoom=mapView.Zoom;Save();}
+        ImGui.Checkbox("遊戲地圖背景",ref showMapTexture);ImGui.SameLine();ImGui.Checkbox("隊友",ref showParty);ImGui.SameLine();ImGui.Checkbox("敵方",ref showHostile);
+        ImGui.Checkbox("倒下角色",ref showDead);ImGui.SameLine();ImGui.Checkbox("標籤",ref showLabels);ImGui.SameLine();ImGui.Checkbox("朝向",ref showFacing);
+        LoadMap(currentMap);
+        var size=new Vector2(Math.Max(160,ImGui.GetContentRegionAvail().X),Math.Clamp(ImGui.GetContentRegionAvail().Y-40,320,650));
         var pos=ImGui.GetCursorScreenPos();
         ImGui.InvisibleButton("##arena",size);
-        var dl=ImGui.GetWindowDrawList(); var end=pos+size; var mid=pos+size/2;
-        dl.AddRectFilled(pos,end,0xFF202025);
-        dl.PushClipRect(pos,end,true);
-        for(float i=-100;i<=100;i+=10) {
-            dl.AddLine(mid+new Vector2(i*zoom,-100*zoom),mid+new Vector2(i*zoom,100*zoom),0xFF383840,1);
-            dl.AddLine(mid+new Vector2(-100*zoom,i*zoom),mid+new Vector2(100*zoom,i*zoom),0xFF383840,1);
-        }
-        void Lines(IReadOnlyList<StyledSegment> lines) {
-            foreach(var l in lines) dl.AddLine(Arena.MapPoint(l.Segment.A,center,mid,zoom),Arena.MapPoint(l.Segment.B,center,mid,zoom),l.Color,2);
-        }
-        Lines(rules); Lines(manual); Lines(draft);
-        dl.AddCircleFilled(mid,5,0xFFB1F6A8,20);
-        foreach(var actor in actors.Where(a=>DrawEngine.IsFinite(a.Center)))
+        var dl=ImGui.GetWindowDrawList();var end=pos+size;var mid=pos+size/2;
+        if(ImGui.IsItemHovered() || ImGui.IsItemActive())
         {
-            var p=Arena.MapPoint(actor.Center,center,mid,zoom);
-            if(p.X<pos.X || p.X>end.X || p.Y<pos.Y || p.Y>end.Y) continue;
-            dl.AddCircleFilled(p,actor.ObjectId==selected?7:4,actor.Casting?0xFF678FFF:0xFFC4B4AE,20);
-            if(actor.ObjectId==selected) dl.AddCircle(p,10,0xFFFFFFFF,20,1.5f);
+            var io=ImGui.GetIO();
+            if(ImGui.IsMouseDragging(ImGuiMouseButton.Left))mapView.Pan(io.MouseDelta);
+            if(io.MouseWheel!=0){mapView.ZoomAt(MathF.Pow(1.15f,io.MouseWheel),ImGui.GetMousePos()-mid);config.Zoom=mapView.Zoom;}
+        }
+        Vector2 Point(Vector3 p)=>mapView.Screen(new(p.X,p.Z),mid);
+        dl.AddRectFilled(pos,end,0xFF202025);dl.PushClipRect(pos,end,true);
+        bool real=false;
+        if(showMapTexture && mapProjection is {} projection && mapTexture is {} texture &&
+            (active || replay) && projection.IsInMap(player) && texture.TryGetWrap(out var wrap,out _) &&
+            wrap.Width==2048 && wrap.Height==2048)
+        {
+            var tl=mapView.Screen(projection.UvToWorld(Vector2.Zero),mid);
+            var br=mapView.Screen(projection.UvToWorld(Vector2.One),mid);
+            dl.AddImage(wrap.Handle,tl,br,Vector2.Zero,Vector2.One);
+            real=true;
+        }
+        if(!real)
+        {
+            float step=mapView.Zoom<1?100:mapView.Zoom<3?25:10;
+            float startX=MathF.Floor((mapView.Center.X-size.X/2/mapView.Zoom)/step)*step;
+            float startZ=MathF.Floor((mapView.Center.Y-size.Y/2/mapView.Zoom)/step)*step;
+            for(float x=startX;x<=mapView.Center.X+size.X/2/mapView.Zoom;x+=step)
+            {float sx=mapView.Screen(new(x,0),mid).X;dl.AddLine(new(sx,pos.Y),new(sx,end.Y),0xFF383840,1);}
+            for(float z=startZ;z<=mapView.Center.Y+size.Y/2/mapView.Zoom;z+=step)
+            {float sy=mapView.Screen(new(0,z),mid).Y;dl.AddLine(new(pos.X,sy),new(end.X,sy),0xFF383840,1);}
+        }
+        void Lines(IReadOnlyList<StyledSegment> lines){foreach(var l in lines)dl.AddLine(Point(l.Segment.A),Point(l.Segment.B),l.Color,2);}
+        Lines(rules);Lines(manual);Lines(draft);
+        int partyIndex=0;
+        foreach(var marker in markers)
+        {
+            if(marker.Kind==ActorKind.Party)partyIndex++;
+            if(marker.Dead&&!showDead || marker.Kind==ActorKind.Party&&!showParty || marker.Kind==ActorKind.Hostile&&!showHostile)continue;
+            var p=Point(marker.Position);if(p.X<pos.X||p.X>end.X||p.Y<pos.Y||p.Y>end.Y)continue;
+            uint col=marker.Dead?0xFF909090:marker.Kind==ActorKind.Self?0xFF7FEA8E:marker.Kind==ActorKind.Party?0xFFFFBB55:marker.Casting?0xFF447DFF:0xFF7777EF;
+            if(marker.Kind==ActorKind.Self)dl.AddTriangleFilled(p+new Vector2(0,-8),p+new Vector2(-7,6),p+new Vector2(7,6),col);
+            else if(marker.Kind==ActorKind.Party)dl.AddRectFilled(p-new Vector2(5),p+new Vector2(5),col);
+            else dl.AddCircleFilled(p,5,col,20);
+            if(showFacing){var d=new Vector2(MathF.Sin(marker.Facing),MathF.Cos(marker.Facing));dl.AddLine(p,p+d*13,col,2);}
+            if(marker.Id==selected && !replay)dl.AddCircle(p,10,0xFFFFFFFF,20,1.5f);
+            if(showLabels)dl.AddText(p+new Vector2(8,-9),0xFFFFFFFF,marker.Kind==ActorKind.Self?"自己":marker.Kind==ActorKind.Party?$"隊友 {partyIndex}":marker.Casting?$"技能 {marker.Action}":$"NPC {marker.Id:X}");
         }
         dl.PopClipRect();
-        ImGui.Text("圖形顏色與透明度由各自設定決定。");
+        ImGui.Text(real?$"遊戲地圖：{currentMap.MapId}，原生地圖座標；非碰撞判定。":!showMapTexture?"示意圖：已關閉地圖背景。":mapProjection is null?mapNote:"示意圖：地圖紋理未載入、尺寸不符或座標不在圖內。");
+        ImGui.Text("左鍵拖曳自由平移、滾輪縮放；綠三角＝自己、藍方形＝隊友、紅圓形＝敵方。");
     }
     void DrawActors(List<Cast> actors)
     {
@@ -363,6 +466,8 @@ public sealed class Plugin : IDalamudPlugin
     {
         disposed=true;preview=false;manualWorld=false;record=false;window=false;observation.Clear();frames.Reset();
         client.TerritoryChanged-=TerritoryChanged;
+        client.MapIdChanged-=MapChanged;
+        mapRecording.Clear();mapTexture=null;mapProjection=null;
         pi.UiBuilder.Draw-=Draw;
         pi.UiBuilder.OpenConfigUi-=Open;
         pi.UiBuilder.OpenMainUi-=Open;

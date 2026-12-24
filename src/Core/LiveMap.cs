@@ -1,0 +1,76 @@
+using System.Numerics;
+
+namespace XaiverDraw.Core;
+
+public enum ActorKind { Self, Party, Hostile }
+public sealed record MapActor(ulong Id,ActorKind Kind,Vector3 Position,float Facing,bool Dead,bool Casting,uint Action=0)
+{
+    public bool Valid => Id!=0 && Enum.IsDefined(Kind) && DrawEngine.IsFinite(Position) && float.IsFinite(Facing);
+}
+public sealed record MapIdentity(uint Territory,uint MapId);
+public sealed record MapProjection(MapIdentity Identity,int SizeFactor,int OffsetX,int OffsetZ,string AssetId)
+{
+    public bool Valid => Identity is {Territory:>0,MapId:>0} && SizeFactor is >=1 and <=1000 &&
+        AssetId is {Length:>0 and <=24} && AssetId.Split('/') is [var a,var b] &&
+        a.Length is >=2 and <=16 && a.All(char.IsAsciiLetterOrDigit) && b.Length==2 && b.All(char.IsAsciiDigit) && a!="default";
+    public string? TexturePath => Valid?$"ui/map/{AssetId}/{AssetId.Replace("/","")}_m.tex":null;
+    // API15 MapUtil display coordinate = 1 + 2048/sizeFactor + .02*(world + offset).
+    // Display coordinate range across the logical 2048-pixel map is 4096/sizeFactor.
+    public Vector2 WorldToUv(Vector2 world)
+        => new(.5f+(world.X+OffsetX)*SizeFactor/204800f,.5f+(world.Y+OffsetZ)*SizeFactor/204800f);
+    public Vector2 UvToWorld(Vector2 uv)
+        => new((uv.X-.5f)*204800f/SizeFactor-OffsetX,(uv.Y-.5f)*204800f/SizeFactor-OffsetZ);
+    public bool IsInMap(Vector2 world)
+    {
+        if(!Valid || !float.IsFinite(world.X)||!float.IsFinite(world.Y)) return false;
+        var uv=WorldToUv(world);return uv.X>=0&&uv.X<=1&&uv.Y>=0&&uv.Y<=1;
+    }
+}
+public sealed class MapView
+{
+    public const float MinZoom=.2f,MaxZoom=24,MaxCenter=10000;
+    public float Zoom {get;private set;}=4;
+    public Vector2 Center {get;private set;}
+    public bool Follow {get;private set;}=true;
+    public void SetFollow(bool follow,Vector2 player) {Follow=follow;if(follow)Track(player);}
+    public void Track(Vector2 player){if(Follow&&Finite(player))Center=Clamp(player);}
+    public void Recenter(Vector2 player){if(Finite(player))Center=Clamp(player);}
+    public void SetZoom(float value){if(float.IsFinite(value))Zoom=Math.Clamp(value,MinZoom,MaxZoom);}
+    public void Pan(Vector2 screenDelta){if(!Finite(screenDelta))return;Follow=false;Center=Clamp(Center-screenDelta/Zoom);}
+    public void ZoomAt(float multiplier,Vector2 cursorOffset)
+    {
+        if(!float.IsFinite(multiplier)||multiplier<=0||!Finite(cursorOffset))return;
+        float old=Zoom;SetZoom(old*multiplier);
+        if(!Follow)Center=Clamp(Center+cursorOffset/old-cursorOffset/Zoom);
+    }
+    public Vector2 Screen(Vector2 world,Vector2 screenCenter)=>screenCenter+(world-Center)*Zoom;
+    static Vector2 Clamp(Vector2 v)=>Vector2.Clamp(v,new(-MaxCenter),new(MaxCenter));
+    static bool Finite(Vector2 v)=>float.IsFinite(v.X)&&float.IsFinite(v.Y);
+}
+public sealed record MapFrame(MapIdentity Identity,double Seconds,IReadOnlyList<MapActor> Actors,IReadOnlyList<Cast> Casts,IReadOnlyList<StyledSegment> Rules);
+public sealed class MapRecording
+{
+    public const int Capacity=900, MaxActors=80, MaxCasts=64, MaxReplaySegments=1024;
+    public const double Interval=.2;
+    readonly List<MapFrame> frames=[];
+    public IReadOnlyList<MapFrame> Frames=>frames;
+    public static IReadOnlyList<MapActor> Normalize(IEnumerable<MapActor> actors)=>actors
+        .Where(a=>a.Valid).OrderBy(a=>a.Kind).DistinctBy(a=>a.Id).Take(MaxActors).ToArray();
+    public void Clear()=>frames.Clear();
+    public bool Capture(bool enabled,MapIdentity id,double now,IEnumerable<MapActor> actors,IEnumerable<Cast> casts,IEnumerable<StyledSegment> rules)
+    {
+        if(!enabled||id.Territory==0||id.MapId==0||!double.IsFinite(now)||now<0)return false;
+        if(frames.Count>0)
+        {
+            var last=frames[^1];
+            if(now<last.Seconds)return false;
+            if(last.Identity==id&&now-last.Seconds<Interval-1e-6)return false;
+        }
+        frames.Add(new(id,now,Normalize(actors),casts.Where(c=>c.Territory==id.Territory&&c.Casting&&c.NativeAction&&c.Enemy&&c.ObjectId!=0&&
+            DrawEngine.IsFinite(c.Center)&&float.IsFinite(c.Facing)&&float.IsFinite(c.Current)&&float.IsFinite(c.Total)&&c.Current>=0&&c.Current<c.Total)
+            .DistinctBy(c=>c.ObjectId).Take(MaxCasts).ToArray(),rules.Where(r=>DrawEngine.IsFinite(r.Segment.A)&&DrawEngine.IsFinite(r.Segment.B)).Take(MaxReplaySegments).ToArray()));
+        if(frames.Count>Capacity)frames.RemoveAt(0);
+        return true;
+    }
+    public MapFrame? At(int i)=>i>=0&&i<frames.Count?frames[i]:null;
+}
