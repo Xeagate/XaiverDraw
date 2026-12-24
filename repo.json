@@ -3,8 +3,8 @@
     "Author": "Xaiver",
     "Name": "Xaiver Draw",
     "InternalName": "XaiverDraw",
-    "AssemblyVersion": "0.1.15.0",
-    "Description": "首頁六張工作區卡片圖示與自適應正常字級，設定與說明併入同排頁籤；即時戰場精確地圖 ID、原圖校準與載入診斷，角色名稱精簡。原有液態玻璃主題、匿名匯出與繪圖規則保留；實機地圖與外觀待驗。",
+    "AssemblyVersion": "0.1.16.0",
+    "Description": "首頁六張工作區卡片：名稱字級提高 32%，說明提高 22%，獨立換行與圖示間距，液態玻璃及原本功能保留；實機外觀待驗。",
     "ApplicableVersion": "any",
     "RepoUrl": "https://github.com/Xeagate/XaiverDraw",
     "Tags": [
@@ -16,12 +16,12 @@
     "LoadSync": false,
     "CanUnloadAsync": false,
     "LoadPriority": 0,
-    "IconUrl": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.15.0/icon.png",
+    "IconUrl": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.16.0/icon.png",
     "Punchline": "繁中自訂戰鬥讀條輪廓預覽",
     "AcceptsFeedback": true,
-    "DownloadLinkInstall": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.15.0/XaiverDraw.zip",
-    "DownloadLinkUpdate": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.15.0/XaiverDraw.zip",
-    "LastUpdate": 1798124328,
+    "DownloadLinkInstall": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.16.0/XaiverDraw.zip",
+    "DownloadLinkUpdate": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.16.0/XaiverDraw.zip",
+    "LastUpdate": 1798126694,
     "IsHide": false,
     "IsTestingExclusive": false
   }
