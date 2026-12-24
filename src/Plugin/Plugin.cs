@@ -100,7 +100,9 @@ public sealed class Plugin : IDalamudPlugin
     bool window, preview, manualWorld, record, disposed, toRules, manualDraftActive, quickManual;
     string moduleName="自訂",shareText="";
     int anchorType;
-    uint draftNpcNameId;
+    uint draftNpcNameId,draftNativeNpcId;
+    float npcOffX,npcOffY,npcOffZ,npcExtraRadians;
+    bool npcRotateOffset;
     float fixedX,fixedY,fixedZ,ruleHeading,delay,duration;
     Vector4 color=new(1,.64f,.4f,1);
     ModuleKey? shareModule;
@@ -144,8 +146,8 @@ public sealed class Plugin : IDalamudPlugin
     void Open() { if (!disposed) window=true; }
     void OpenSettingsPage(){if(disposed)return;window=true;nav=WorkspaceNavigation.Settings;toRules=false;}
     static string CleanLabel(string? s) => string.IsNullOrWhiteSpace(s)?"未命名":s.Trim()[..Math.Min(48,s.Trim().Length)];
-    Rule Draft()=>new((uint)Math.Max(0,territory),(uint)Math.Max(0,action),(Shape)shape,radius,inner,angle,width,length,true,CleanLabel(label),CleanLabel(moduleName),ImGui.ColorConvertFloat4ToU32(color),(Anchor)anchorType,fixedX,fixedY,fixedZ,ruleHeading,delay,duration,draftNpcNameId);
-    ManualShape ManualDraft()=>new(CleanLabel(label),Draft() with{RequiredNpcNameId=0},dx,dz,heading);
+    Rule Draft()=>new((uint)Math.Max(0,territory),(uint)Math.Max(0,action),(Shape)shape,radius,inner,angle,width,length,true,CleanLabel(label),CleanLabel(moduleName),ImGui.ColorConvertFloat4ToU32(color),(Anchor)anchorType,fixedX,fixedY,fixedZ,ruleHeading,delay,duration,draftNpcNameId,draftNativeNpcId,npcOffX,npcOffY,npcOffZ,npcRotateOffset,npcExtraRadians);
+    ManualShape ManualDraft()=>new(CleanLabel(label),Draft() with{RequiredNpcNameId=0,RequiredNativeNpcId=0,NpcOffX=0,NpcOffY=0,NpcOffZ=0,NpcRotateOffset=false,NpcExtraRadians=0},dx,dz,heading);
     void Draw()
     {
         if(disposed) return;
@@ -198,6 +200,7 @@ public sealed class Plugin : IDalamudPlugin
             condition[ConditionFlag.InCombat],config.EnabledUltimateDuties,config.EnabledUcobPartyShared).ToArray();
         var extraCastRules=extraRules.Where(r=>r.Trigger!=UcobTrigger.Status).ToArray();
         var extraCasts=new List<UcobCastObservation>();
+        var nativeNpcActions=enabledRules.Where(r=>r.Enabled&&r.Valid&&r.Territory==client.TerritoryType&&r.RequiredNativeNpcId!=0).Select(r=>r.Action).ToHashSet();
         var nativeActions=enabledRules.Concat(builtinRules).Concat(extraCastRules.Select(r=>r.Geometry)).Where(r=>r.Enabled&&r.Valid&&r.Territory==client.TerritoryType&&
             r.Anchor is Anchor.NativeSelfCast or Anchor.NativeObservedTarget).Select(r=>r.Action).ToHashSet();
         bool needsNative=active&&config.Enabled&&nativeActions.Count>0;
@@ -218,6 +221,9 @@ public sealed class Plugin : IDalamudPlugin
                 npc.CastActionType==(byte)FFXIVClientStructs.FFXIV.Client.Game.ActionType.Action,npc.Position,npc.Rotation,npc.CurrentCastTime,npc.TotalCastTime,target?.Position,target?.Rotation,castTargetId);
             if(npcNameId!=0&&npc.NameId==npcNameId&&npc.GameObjectId==snapshot.ObjectId&&!npc.IsDead&&npc.IsCasting&&npc.CastActionId==snapshot.Action)
                 snapshot=snapshot with{NpcNameId=npcNameId};
+            if(SplatoonLayoutInventory.Territories.Contains(snapshot.Territory)&&snapshot.Casting&&snapshot.NativeAction&&
+                ((window&&mapCapture&&!replay)||config.Enabled&&nativeNpcActions.Contains(snapshot.Action)))
+                snapshot=snapshot with{NativeNpcId=ReadNativeNpcId(npc,snapshot)};
             if(needsNative&&snapshot.Casting&&snapshot.NativeAction&&nativeActions.Contains(snapshot.Action))
                 snapshot=snapshot with{NativeGeometry=ReadNativeCast(npc,snapshot,target)};
             if(extraCastRules.Any(r=>r.Id==snapshot.Action&&r.CasterOid==oid))
@@ -293,6 +299,22 @@ public sealed class Plugin : IDalamudPlugin
     }
     // API15 bundled typed Character accessor, read-only and only for enabled matched AIDs.
     // Never consume native ground target coordinates, scan offsets, or write native memory.
+    // Distinct source comparison type 4: typed GameObject.GetNameId(), not BaseId or public NameId.
+    static unsafe uint ReadNativeNpcId(IBattleNpc npc,Cast snapshot)
+    {
+        try
+        {
+            var address=npc.Address;
+            if(address==nint.Zero||npc.ObjectKind!=ObjectKind.BattleNpc||!snapshot.Enemy||!snapshot.Casting||!snapshot.NativeAction||
+                npc.GameObjectId!=snapshot.ObjectId||npc.IsDead||!npc.IsCasting||npc.CastActionId!=snapshot.Action)return 0;
+            var native=(NativeGameObject*)address;
+            if((ulong)native->GetGameObjectId()!=snapshot.ObjectId||(byte)native->ObjectKind!=(byte)ObjectKind.BattleNpc)return 0;
+            uint id=native->GetNameId();
+            if(id==0||npc.Address!=address||npc.GameObjectId!=snapshot.ObjectId||npc.IsDead||!npc.IsCasting||
+               npc.CastActionId!=snapshot.Action||(ulong)native->GetGameObjectId()!=snapshot.ObjectId||native->GetNameId()!=id)return 0;
+            return id;
+        }catch(Exception){return 0;}
+    }
     NativeCastGeometry? ReadNativeCast(IBattleNpc npc,Cast snapshot,IGameObject? target)
     {
         NativeCastGeometry? proof=null;
@@ -575,12 +597,12 @@ public sealed class Plugin : IDalamudPlugin
                     foreach(var cast in frame.Casts.Where(c=>c.Enemy&&c.Casting&&c.NativeAction&&c.Action>0&&c.Territory==currentMap.Territory))
                     {
                         ImGui.PushID(cast.ObjectId.ToString());
-                        ImGui.Text($"觀察讀條 {cast.Action}　NPC {cast.ObjectId:X}／名稱 ID {cast.NpcNameId}　{Math.Max(0,cast.Total-cast.Current):F1} 秒");
+                        ImGui.Text($"觀察讀條 {cast.Action}　NPC {cast.ObjectId:X}／名稱 ID {cast.NpcNameId}／原生比對 ID {cast.NativeNpcId}　{Math.Max(0,cast.Total-cast.Current):F1} 秒");
                         if(ImGui.Button("從讀條建立編輯草稿"))
                         {
                             var original=config.Rules.Concat(ultimate.Fights.SelectMany(f=>f.Rules))
-                                .Where(r=>r.Territory==cast.Territory&&r.Action==cast.Action&&(r.RequiredNpcNameId==0||r.RequiredNpcNameId==cast.NpcNameId))
-                                .OrderByDescending(r=>r.RequiredNpcNameId!=0).FirstOrDefault();
+                                .Where(r=>r.Territory==cast.Territory&&r.Action==cast.Action&&r.NpcMatches(cast))
+                                .OrderByDescending(r=>r.HasNpcMatcher).FirstOrDefault();
                             replayDraft=original??new Rule(cast.Territory,cast.Action,Shape.Circle,Label:$"技能 {cast.Action}");
                             replayEdit=true;
                         }
@@ -720,6 +742,12 @@ public sealed class Plugin : IDalamudPlugin
         if(sh==2)r=r with{Angle=Edit("扇形角度",r.Angle)};
         if(sh is 3 or 6)r=r with{Width=Edit("寬度",r.Width)};
         if(sh is 3 or 4 or 6 or 7)r=r with{Length=Edit("向前長度",r.Length)};
+        if(r.HasNpcMatcher)
+        {
+            ImGui.TextWrapped(r.RequiredNativeNpcId!=0?$"原生 NPC ID {r.RequiredNativeNpcId}":$"NPC 名稱 ID {r.RequiredNpcNameId}");
+            bool rotate=r.NpcRotateOffset;ImGui.Checkbox("原圖偏移隨敵方轉向##replay",ref rotate);
+            r=r with{NpcOffX=Edit("原圖 X 偏移",r.NpcOffX),NpcOffY=Edit("原圖水平 Y",r.NpcOffY),NpcOffZ=Edit("原圖高度 Z",r.NpcOffZ),NpcExtraRadians=Edit("原圖附加旋轉（弧度）",r.NpcExtraRadians),NpcRotateOffset=rotate};
+        }
         int anchor=(int)r.Anchor;FieldLabel("定位");if(ImGui.Combo("##replay-anchor",ref anchor,Anchors,Anchors.Length))r=r with{Anchor=(Anchor)anchor,FixedX=0,FixedY=0,FixedZ=0,Heading=0,Delay=0,Duration=0};
         if(r.Anchor==Anchor.Fixed)
         {
@@ -735,7 +763,9 @@ public sealed class Plugin : IDalamudPlugin
         if(!r.Valid)ColoredWrap(Palette.Color(Palette.Warning),"草稿條件或幾何無效，無預覽。");
         if(ImGui.Button("另存成停用自訂規則"))
         {
-            if(ReplayEditing.CopyForSave(r,config.Rules) is {} copy){config.Rules.Add(copy);Save();message="已另存至「回放編輯」，預設停用；原始範本未改。";}
+            if(r.RequiredNativeNpcId!=0&&!mapRecording.Frames.Any(f=>f.Identity.Territory==r.Territory&&f.Casts.Any(c=>DrawEngine.Matches(r with{Enabled=true},c))))
+                message="此原生 NPC 草稿沒有相符的錄製證據，未另存。";
+            else if(ReplayEditing.CopyForSave(r,config.Rules) is {} copy){config.Rules.Add(copy);Save();message="已另存至「回放編輯」，預設停用；原始範本未改。";}
             else message="草稿無效、重複或規則數已達上限。";
         }
         FlowNext();if(ImGui.Button("結束微調"))replayEdit=false;
@@ -992,7 +1022,8 @@ public sealed class Plugin : IDalamudPlugin
         else{ZoneSelector();ObservedEntries();}
         ImGui.Separator();
     }
-    void Populate(uint t,uint a) { quickManual=false;ActivateDraft(false); draftNpcNameId=0;territory=(int)Math.Min(t,int.MaxValue);action=(int)Math.Min(a,int.MaxValue);editRule=-1;label=$"技能 {a}";toRules=true;message="已帶入規則草稿，確認形狀和尺寸後手動儲存。"; }
+    void ResetNpcDraft(){draftNpcNameId=draftNativeNpcId=0;npcOffX=npcOffY=npcOffZ=npcExtraRadians=0;npcRotateOffset=false;}
+    void Populate(uint t,uint a) { quickManual=false;ActivateDraft(false); ResetNpcDraft();territory=(int)Math.Min(t,int.MaxValue);action=(int)Math.Min(a,int.MaxValue);editRule=-1;label=$"技能 {a}";toRules=true;message="已帶入規則草稿，確認形狀和尺寸後手動儲存。"; }
     void ActivateDraft(bool manual)
     {
         if(manualDraftActive==manual) return;
@@ -1016,7 +1047,8 @@ public sealed class Plugin : IDalamudPlugin
     {
         territory=(int)r.Territory;action=(int)r.Action;shape=(int)r.Shape;radius=r.Radius;inner=r.Inner;
         angle=r.Angle;width=r.Width;length=r.Length;label=r.Label??"";moduleName=r.Module;
-        draftNpcNameId=r.RequiredNpcNameId;color=ImGui.ColorConvertU32ToFloat4(r.Color);anchorType=(int)r.Anchor;fixedX=r.FixedX;fixedY=r.FixedY;fixedZ=r.FixedZ;ruleHeading=r.Heading;delay=r.Delay;duration=r.Duration;
+        draftNpcNameId=r.RequiredNpcNameId;draftNativeNpcId=r.RequiredNativeNpcId;
+        npcOffX=r.NpcOffX;npcOffY=r.NpcOffY;npcOffZ=r.NpcOffZ;npcExtraRadians=r.NpcExtraRadians;npcRotateOffset=r.NpcRotateOffset;color=ImGui.ColorConvertU32ToFloat4(r.Color);anchorType=(int)r.Anchor;fixedX=r.FixedX;fixedY=r.FixedY;fixedZ=r.FixedZ;ruleHeading=r.Heading;delay=r.Delay;duration=r.Duration;
     }
     void DrawManual()
     {
@@ -1055,7 +1087,13 @@ public sealed class Plugin : IDalamudPlugin
     void DrawRules()
     {
         Section("讀條規則","區域、技能、定位與形狀");
-        if(draftNpcNameId!=0)ImGui.TextWrapped($"限定 NPC 名稱 ID {draftNpcNameId}；只匹配同一區域及敵方讀條。");
+        if(draftNpcNameId!=0||draftNativeNpcId!=0)
+        {
+            ImGui.TextWrapped(draftNativeNpcId!=0?$"限定原生 NPC ID {draftNativeNpcId}（不是 BaseId）":$"限定 NPC 名稱 ID {draftNpcNameId}");
+            ImGui.TextWrapped("只匹配同一區域及敵方讀條；可調整原始圖形偏移，不能變成任意目標或延遲觸發。");
+            ImGui.InputFloat("原圖 X 偏移",ref npcOffX);ImGui.InputFloat("原圖水平 Y（世界 Z）",ref npcOffY);ImGui.InputFloat("原圖高度 Z（世界 Y）",ref npcOffZ);
+            ImGui.Checkbox("原圖偏移隨敵方轉向",ref npcRotateOffset);ImGui.InputFloat("原圖附加旋轉（弧度）",ref npcExtraRadians);
+        }
         if(ImGui.Button("帶入目前區域"))territory=(int)Math.Min(client.TerritoryType,int.MaxValue);
         FieldLabel("區域 ID");ImGui.InputInt("##區域 ID",ref territory);FieldLabel("模組名稱");ImGui.InputText("##模組名稱",ref moduleName,128);FieldLabel("敵方技能 ID");ImGui.InputInt("##敵方技能 ID",ref action);ShapeInputs();
         FieldLabel("定位方式");ImGui.Combo("##定位方式",ref anchorType,Anchors,Anchors.Length);
@@ -1068,11 +1106,11 @@ public sealed class Plugin : IDalamudPlugin
             var r=Draft();
             if(!r.Valid)message="區域、技能或幾何無效。";
             else if(config.Rules.Where((v,i)=>i!=editRule).Count(v=>v.Territory==r.Territory && v.Action==r.Action)>=8)message="每個區域技能最多八種圖形。";
-            else if(editRule>=0 && editRule<config.Rules.Count){config.Rules[editRule]=r with{Enabled=config.Rules[editRule].Enabled};editRule=-1;Save();message="已更新。";}
-            else if(config.Rules.Count<DrawEngine.MaxRules){config.Rules.Add(r with{Enabled=r.RequiredNpcNameId==0});Save();message="已新增。";}
+            else if(editRule>=0 && editRule<config.Rules.Count){config.Rules[editRule]=r with{Enabled=!r.HasNpcMatcher&&config.Rules[editRule].Enabled};editRule=-1;Save();message="已更新。";}
+            else if(config.Rules.Count<DrawEngine.MaxRules){config.Rules.Add(r with{Enabled=!r.HasNpcMatcher});Save();message="已新增。";}
             else message="規則已達上限。";
         }
-        FlowNext();if(ImGui.Button("新增草稿")){editRule=-1;label="";draftNpcNameId=0;}
+        FlowNext();if(ImGui.Button("新增草稿")){editRule=-1;label="";ResetNpcDraft();}
         ImGui.Separator();ImGui.Text($"規則：{config.Rules.Count}／{DrawEngine.MaxRules}");
         int remove=-1;
         for(int i=0;i<config.Rules.Count;i++)
@@ -1218,9 +1256,12 @@ public sealed class Plugin : IDalamudPlugin
     {
         bool sheets=false;
         try{sheets=data.GetExcelSheet<TerritoryType>().TryGetRow(candidate.Territory,out _)&&
-            data.GetExcelSheet<BNpcName>().TryGetRow(candidate.RequiredNpcNameId,out _)&&
+            (candidate.RequiredNpcNameId==0||data.GetExcelSheet<BNpcName>().TryGetRow(candidate.RequiredNpcNameId,out _))&&
             data.GetExcelSheet<Lumina.Excel.Sheets.Action>().TryGetRow(candidate.Action,out _);}catch(Exception){}
-        var rule=SplatoonNpcRule.SaveCandidate(candidate,sheets,config.Rules);
+        bool nativeObserved=candidate.RequiredNativeNpcId==0||mapRecording.Frames.Any(f=>f.Identity.Territory==candidate.Territory&&
+            f.Casts.Any(c=>DrawEngine.Matches(candidate with{Enabled=true},c)));
+        if(!nativeObserved){message="原生 NPC ID 尚無同副本、同讀條的錄製證據；請先在即時地圖錄製，暫不建立規則。";return;}
+        var rule=SplatoonNpcRule.SaveCandidate(candidate,sheets,config.Rules,nativeObserved);
         if(rule is null){message="本機 ID、上限或重複規則檢查未通過；未儲存。";return;}
         config.Rules.Add(rule);Save();quickManual=false;ActivateDraft(false);editRule=config.Rules.Count-1;Load(rule);toRules=true;
         message="已儲存停用規則。ID 存在不代表已驗證機制，請先回放核對，再手動啟用。";

@@ -14,6 +14,8 @@ public sealed class SplatoonLayoutInventory
     public int OtherOrUnsafeLayouts {get;}
     public int ElementCount=>Layouts.Sum(l=>l.Elements.Count);
     public int NpcRuleCount=>Layouts.Sum(l=>l.Elements.Count(e=>e.NpcRule is not null));
+    public int NativeNpcRuleCount=>Layouts.Sum(l=>l.Elements.Count(e=>e.NpcRule is {RequiredNativeNpcId:>0}));
+    public int OffsetRuleCount=>Layouts.Sum(l=>l.Elements.Count(e=>e.NpcRule is {HasNpcOffset:true}));
     public int SketchCount=>Layouts.Sum(l=>l.Elements.Count(e=>e.Sketch is not null));
     private SplatoonLayoutInventory(List<SplatoonLayoutReference> layouts,int other){Layouts=layouts.AsReadOnly();OtherOrUnsafeLayouts=other;}
     static bool ReadUnique(JsonElement e)

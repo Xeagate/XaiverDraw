@@ -1,0 +1,39 @@
+name: Validate formal Draw 0.1.17
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/splatoon-offset-formal.yml','packages/0.1.17.0/**']
+permissions:
+  contents: read
+jobs:
+  Validate:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+      - name: Core tests
+        run: dotnet run --project tests/Draw.Tests.csproj -c Release
+      - name: Wiring audit
+        run: python -X utf8 tests/verify_wiring.py
+      - name: API15 references
+        run: |
+          Invoke-WebRequest -Uri https://goatcorp.github.io/dalamud-distrib/latest.zip -OutFile latest.zip
+          Expand-Archive -Force latest.zip -DestinationPath "$env:AppData\XIVLauncher\addon\Hooks\dev"
+      - name: Build candidate
+        run: dotnet build src/Plugin/XaiverDraw.csproj -c Release
+      - name: Verify actual package
+        run: python -X utf8 tests/verify_package.py src/Plugin/bin/Release/XaiverDraw/latest.zip
+      - name: Verify published install ZIP and feed
+        run: |
+          python -X utf8 tests/verify_package.py packages/0.1.17.0/XaiverDraw.zip
+          python -X utf8 -c "import pathlib,json,hashlib; p=pathlib.Path('packages/0.1.17.0'); r=json.loads(pathlib.Path('repo.json').read_text(encoding='utf-8'))[0]; assert r['AssemblyVersion']=='0.1.17.0'; assert r['DalamudApiLevel']==15; assert r['DownloadLinkInstall'].endswith('packages/0.1.17.0/XaiverDraw.zip'); assert r['DownloadLinkUpdate']==r['DownloadLinkInstall']; assert r['IconUrl'].endswith('packages/0.1.17.0/icon.png'); assert (p/'icon.png').read_bytes()==pathlib.Path('assets/icon.png').read_bytes(); print('PASS formal feed ZIP SHA256',hashlib.sha256((p/'XaiverDraw.zip').read_bytes()).hexdigest())"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: XaiverDraw-0.1.17-FORMAL-VERIFICATION
+          path: src/Plugin/bin/Release/XaiverDraw/latest.zip
+          if-no-files-found: error
+          retention-days: 7

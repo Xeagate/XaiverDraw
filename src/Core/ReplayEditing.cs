@@ -30,7 +30,7 @@ public static class ReplayEditing
     public static Rule? CopyGeometry(Rule draft,uint zone,uint[] ids,Rule sketch)
     {
         if(!draft.Valid||zone!=draft.Territory||ids.Length!=1||ids[0]!=draft.Action||
-            sketch.Shape is not (Shape.Circle or Shape.Cone)||!sketch.GeometryValid)return null;
+            sketch.Shape is not (Shape.Circle or Shape.Cone)||!sketch.GeometryValid||(draft.HasNpcOffset&&draft.Shape!=sketch.Shape))return null;
         var copy=draft with{Shape=sketch.Shape,Radius=sketch.Radius,Angle=sketch.Angle};
         return copy.Valid?copy:null;
     }

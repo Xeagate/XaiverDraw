@@ -25,7 +25,13 @@ internal sealed class SplatoonReferenceUi
         ImGui.SameLine();if(ImGui.Button("清除佈局預覽")){inventory=null;selected=-1;page=0;elementPage=0;search="";zone=0;message="已清除。";}
         if(message.Length>0)ImGui.TextWrapped(message);
         if(inventory is not {} data)return;
-        ImGui.TextWrapped($"{data.Layouts.Count} 佈局｜{data.ElementCount} 元素｜{data.SketchCount} 可複製幾何尺寸（不是已完成機制）｜{data.NpcRuleCount} NPC+讀條候選（尚未實機驗證）｜排除其他／跨區 {data.OtherOrUnsafeLayouts}");
+        ImGui.TextWrapped($"{data.Layouts.Count} 佈局｜{data.ElementCount} 元素｜{data.SketchCount} 可複製幾何尺寸（不是已完成機制）｜{data.NpcRuleCount} NPC+讀條候選（尚未實機驗證；含原生比對 {data.NativeNpcRuleCount}／偏移 {data.OffsetRuleCount}）｜{data.ElementCount-data.NpcRuleCount} 元素不能直接轉為讀條規則｜排除其他／跨區 {data.OtherOrUnsafeLayouts}");
+        foreach(var duty in SplatoonLayoutInventory.Territories)
+        {
+            var rows=data.Layouts.Where(l=>l.Territory==duty).ToArray();
+            int count=rows.Sum(l=>l.Elements.Count),supported=rows.Sum(l=>l.Elements.Count(e=>e.NpcRule is not null));
+            ImGui.TextWrapped($"{ZoneName(duty)}：{supported}/{count} 讀條候選；其餘僅參考");
+        }
         if(ImGui.BeginCombo("區域##splatoon",ZoneName(zone)))
         {
             foreach(uint z in SplatoonLayoutInventory.Territories.Prepend(0u))
@@ -64,7 +70,8 @@ internal sealed class SplatoonReferenceUi
             }
             if(item.e.NpcRule is {} candidate)
             {
-                ImGui.TextWrapped($"本機限定 NPC 名稱 ID {candidate.RequiredNpcNameId}＋讀條 {candidate.Action}；尚未核對戰鬥。");
+                ImGui.TextWrapped(candidate.RequiredNativeNpcId!=0?$"原生 NPC ID {candidate.RequiredNativeNpcId}＋讀條 {candidate.Action}；另存需相符的本機錄製。":$"本機限定 NPC 名稱 ID {candidate.RequiredNpcNameId}＋讀條 {candidate.Action}；尚未核對戰鬥。");
+                if(candidate.HasNpcOffset)ImGui.TextWrapped($"原圖偏移 X {candidate.NpcOffX:F1}／水平 Y {candidate.NpcOffY:F1}／高度 Z {candidate.NpcOffZ:F1}，旋轉 {candidate.NpcExtraRadians:F3} 弧度；可在回放微調。");
                 if(ImGui.Button("另存停用的 NPC 讀條規則"))ImGui.OpenPopup("確認本機規則");
                 if(ImGui.BeginPopupModal("確認本機規則"))
                 {

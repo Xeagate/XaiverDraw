@@ -5,3 +5,10 @@
 ### 本機限定 NPC 讀條候選
 
 只接受 Splatoon 比較型別 6（NPC Name ID）加單一讀條 ID、單一五絕區域、直接以角色中心的圓或對稱扇形，且所有其他欄位均通過明確白名單／中性值檢查。比較型別 4 不轉換。沒有 ID 對應證據的條件只列原始參考。選「另存停用的 NPC 讀條規則」後仍需要明確確認，並核對本機 TerritoryType、BNpcName、Action 資料列存在；這只是本機 ID 存在檢驗，不是實際機制驗證。規則只在敵方有效讀條、角色名稱 ID、區域、技能 ID 都相符時呈現。轉入的標籤只使用數值 ID，原始名稱、角色資訊、外部程式及視覺風格不保存；不能用舊版分享格式輸出。
+
+### 獨立候選：原生 NPC 比對與圖形偏移
+
+公開 Splatoon 原始碼 `Splatoon/Utility/LayoutUtils.cs` 的物件比對條件明確區分 comparison 4 使用原生 GameObject.GetNameId()，comparison 6 使用角色 NameId；兩者不混、不退回 BaseId。comparison 4 僅在五絕的本機記憶體錄製或需要此比對的已啟用敵方讀條規則中使用具型別 accessor，核對目前物件身份與讀條；沒有精確同區域、同讀條、同原生 ID 的錄製證據時不能另存該規則。comparison 6 延續資料列核對；兩種皆預設停用、明確另存，均不能使用舊分享格式。
+
+公開 `Splatoon/RenderEngines/DirectX11/DirectX11Renderer.cs` 的 DrawCircle／DrawCone 及 `Utility/Utils.cs` RotatePoint 證明角色中心的圓／對稱扇形偏移：offX 世界 X、offY 世界 Z、offZ 高度 Y；隨角色旋轉時來源 X 符號反轉，圓形附加旋轉影響偏移，扇形附加旋轉影響方向，不改中心旋轉。只接受有限範圍數值；固定位置、地面座標／玩家分配、命中判定、VFX、凍結、觸發時序、未知欄位與腳本不轉換。`DCond=5` 涉及來源 TriggerCondition，不等同單純戰鬥狀態，維持排除。來源實作僅用於核對語意，公開專案不含來源程式、使用者資料或腳本。
+新候選實際數量只由使用者在本機明確載入後重新計數，UI 按五絕分別列出，不能把舊版廣義候選統計當成新增成品。原先匹配規則、普通分享格式與匿名回放相容，不擅自載入或啟用。

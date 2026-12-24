@@ -52,7 +52,7 @@ assert "Independent map-only enumeration" in s and "obj is IPlayerCharacter" in 
 assert 'ActorKind.OtherPlayer,$"附近玩家' in s and "ActorKind.FriendlyNpc" in s
 assert "MapRecording.Visible(marker,showParty,showHostile,showNearbyPlayers,showFriendlyNpc,showDead)" in s
 assert "mapView.Fit(markers.Where(MapMarkerVisible),size)" in s
-assert s.count("unsafe ")==2 and "unsafe NativeCastGeometry? ReadTypedNativeCast" in s
+assert s.count("unsafe ")==3 and "unsafe NativeCastGeometry? ReadTypedNativeCast" in s
 assert "chr->GetCastInfo()" in s and "chr->CastRotation" in s and "native->TargetId" in s
 assert "native->TargetLocation" not in s and "nativeCasts.Invalidate(snapshot)" in s
 assert "nativeActions.Contains(snapshot.Action)" in s and "nativeCasts.BeginFrame(needsNative" in s
@@ -106,9 +106,9 @@ print('PASS local-only Splatoon data and same-zone/action replay geometry gates'
 assert 'SaveSplatoonNpcCandidate' in s and 'GetExcelSheet<BNpcName>().TryGetRow(candidate.RequiredNpcNameId' in s
 assert 'GetExcelSheet<TerritoryType>().TryGetRow(candidate.Territory' in s and 'GetExcelSheet<Lumina.Excel.Sheets.Action>().TryGetRow(candidate.Action' in s
 assert 'npc.NameId==npcNameId' in s and 'npc.GameObjectId==snapshot.ObjectId' in s and 'snapshot with{NpcNameId=npcNameId}' in s
-assert 'SplatoonNpcRule.SaveCandidate(candidate,sheets,config.Rules)' in s and 'candidate.RequiredNpcNameId' in s
+assert 'SplatoonNpcRule.SaveCandidate(candidate,sheets,config.Rules,nativeObserved)' in s and 'candidate.RequiredNpcNameId' in s
 assert '確認另存' in ui and 'saveNpcCandidate(candidate)' in ui
-assert 'OrderByDescending(r=>r.RequiredNpcNameId!=0)' in s
+assert 'OrderByDescending(r=>r.HasNpcMatcher)' in s
 print('PASS local disabled NPC rule save, actual NameId snapshot and replay selection')
 
 map_loader=s.split('void LoadMap(MapIdentity identity)',1)[1].split('void DrawMap(',1)[0]
@@ -117,3 +117,14 @@ assert 'MapUtil.WorldToMap(new Vector2(100,-100),row)' in map_loader and 'data.F
 assert '遊戲原圖' in s and '不含探索遮罩' in s and '重新讀取底圖' in s
 assert 'MapActorColor(marker)' in s and 'MapActorColor(a)' in s
 print('PASS exact native map row and two-point calibration with visible fallback reasons, shared actor category colors')
+
+assert 'native->GetNameId()' in s and 'snapshot with{NativeNpcId=ReadNativeNpcId(npc,snapshot)}' in s
+assert 'bool nativeObserved=candidate.RequiredNativeNpcId==0||mapRecording.Frames.Any' in s
+assert 'npcOffX=r.NpcOffX' in s and 'NpcExtraRadians=Edit' in s
+print('PASS separate typed native NPC identity, recorded exact proof and replay offset editor')
+
+native_npc=s.split('static unsafe uint ReadNativeNpcId',1)[1].split('NativeCastGeometry? ReadNativeCast',1)[0]
+assert 'npc.ObjectKind!=ObjectKind.BattleNpc' in native_npc and '(ulong)native->GetGameObjectId()!=snapshot.ObjectId' in native_npc
+assert native_npc.count('native->GetNameId()')==2 and not re.search(r'->\w+\s*=(?!=)',native_npc)
+assert 'window&&mapCapture&&!replay' in s and 'nativeNpcActions.Contains(snapshot.Action)' in s
+print('PASS restricted native getter read on observed enemy casts, no write')

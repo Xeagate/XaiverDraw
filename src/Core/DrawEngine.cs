@@ -6,16 +6,28 @@ public enum Shape { Circle, Ring, Cone, Rectangle, Line, Tower, Laser, Knockback
 public enum Anchor { Caster, Local, ObservedTarget, Fixed, NativeSelfCast, NativeObservedTarget }
 public sealed record Rule(uint Territory, uint Action, Shape Shape, float Radius = 10, float Inner = 5,
     float Angle = 90, float Width = 6, float Length = 15, bool Enabled = true, string Label = "", string Module = "自訂", uint Color = 0xFF67A4FF,
-    Anchor Anchor = Anchor.Caster, float FixedX=0,float FixedY=0,float FixedZ=0,float Heading=0, float Delay=0,float Duration=0, [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)] uint RequiredNpcNameId=0)
+    Anchor Anchor = Anchor.Caster, float FixedX=0,float FixedY=0,float FixedZ=0,float Heading=0, float Delay=0,float Duration=0, [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)] uint RequiredNpcNameId=0,
+    [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)] uint RequiredNativeNpcId=0,
+    [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)] float NpcOffX=0,
+    [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)] float NpcOffY=0,
+    [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)] float NpcOffZ=0,
+    [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)] bool NpcRotateOffset=false,
+    [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)] float NpcExtraRadians=0)
 {
     [JsonIgnore] public bool Valid => Territory is > 0 and <= int.MaxValue && Action is > 0 and <= int.MaxValue && GeometryValid && Module is { Length: >0 and <=48 } && Label is { Length: <=48 } &&
         Enum.IsDefined(Anchor) && NativeAnchorValid && NpcMatcherValid && Finite(FixedX,-10000,10000) && Finite(FixedY,-10000,10000) && Finite(FixedZ,-10000,10000) &&
         Finite(Heading,-360,360) && Finite(Delay,0,30) && Finite(Duration,0,30) && (Delay==0 || Duration>0);
-    // A local Splatoon NPC Name ID must not degrade into action-only matching.
-    [JsonIgnore] public bool NpcMatcherValid => RequiredNpcNameId==0 ||
-        (RequiredNpcNameId<=int.MaxValue && SplatoonLayoutInventory.Territories.Contains(Territory) &&
-         Shape is Shape.Circle or Shape.Cone && Anchor==Anchor.Caster && Heading==0 && Delay==0 && Duration==0 &&
-         FixedX==0 && FixedY==0 && FixedZ==0);
+    // Separate distinct native GameObject.GetNameId() and public IBattleNpc.NameId namespaces.
+    [JsonIgnore] public bool HasNpcMatcher=>RequiredNpcNameId!=0||RequiredNativeNpcId!=0;
+    [JsonIgnore] public bool HasNpcOffset=>NpcOffX!=0||NpcOffY!=0||NpcOffZ!=0||NpcExtraRadians!=0||NpcRotateOffset;
+    [JsonIgnore] public bool NpcMatcherValid => !HasNpcMatcher ? !HasNpcOffset :
+        ((RequiredNpcNameId==0||RequiredNativeNpcId==0)&&RequiredNpcNameId<=int.MaxValue&&RequiredNativeNpcId<=int.MaxValue&&
+         SplatoonLayoutInventory.Territories.Contains(Territory)&&Shape is Shape.Circle or Shape.Cone&&Anchor==Anchor.Caster&&
+         Heading==0&&Delay==0&&Duration==0&&FixedX==0&&FixedY==0&&FixedZ==0&&
+         Finite(NpcOffX,-100,100)&&Finite(NpcOffY,-100,100)&&Finite(NpcOffZ,-100,100)&&Finite(NpcExtraRadians,-MathF.Tau,MathF.Tau)&&
+         (NpcRotateOffset||NpcExtraRadians==0)&&(Shape!=Shape.Cone||NpcRotateOffset||!HasNpcOffset));
+    public bool NpcMatches(Cast c)=>(RequiredNpcNameId==0||c.NpcNameId==RequiredNpcNameId)&&
+        (RequiredNativeNpcId==0||c.NativeNpcId==RequiredNativeNpcId);
     [JsonIgnore] public bool NativeAnchorValid => Anchor switch
     {
         Anchor.NativeSelfCast => Shape is Shape.Circle or Shape.Ring or Shape.Cone or Shape.Rectangle && Heading==0 && Delay==0 && Duration==0 && FixedX==0 && FixedY==0 && FixedZ==0,
@@ -28,7 +40,7 @@ public sealed record Rule(uint Territory, uint Action, Shape Shape, float Radius
     static bool Finite(float x, float min, float max) => float.IsFinite(x) && x >= min && x <= max;
 }
 public record Cast(uint Territory, uint Action, ulong ObjectId, bool Enemy, bool Casting, bool NativeAction,
-    Vector3 Center, float Facing, float Current, float Total, Vector3? TargetCenter=null,float? TargetFacing=null,ulong TargetId=0,NativeCastGeometry? NativeGeometry=null,uint NpcNameId=0);
+    Vector3 Center, float Facing, float Current, float Total, Vector3? TargetCenter=null,float? TargetFacing=null,ulong TargetId=0,NativeCastGeometry? NativeGeometry=null,uint NpcNameId=0,uint NativeNpcId=0);
 public record Segment(Vector3 A, Vector3 B);
 public static class DrawEngine
 {
@@ -36,7 +48,7 @@ public static class DrawEngine
     public static bool IsFinite(Vector3 p) => float.IsFinite(p.X) && float.IsFinite(p.Y) && float.IsFinite(p.Z);
     public static bool Matches(Rule r, Cast c) => r.Enabled && r.Valid && c.Enemy && c.Casting && c.NativeAction &&
         c.ObjectId != 0 && c.Territory == r.Territory && c.Action == r.Action &&
-        (r.RequiredNpcNameId==0||c.NpcNameId==r.RequiredNpcNameId) &&
+        r.NpcMatches(c) &&
         IsFinite(c.Center) && float.IsFinite(c.Facing) && float.IsFinite(c.Current) && float.IsFinite(c.Total) &&
         c.Current >= 0 && c.Total > 0 && c.Current < c.Total &&
         (r.Anchor is not (Anchor.NativeSelfCast or Anchor.NativeObservedTarget) ||
@@ -105,6 +117,10 @@ public static class DrawEngine
                         {
                             if(cast.NativeGeometry?.TryAnchor(r,cast,out var nativeCenter,out var nativeFacing)==true)
                                 Append(result,Geometry(r,nativeCenter,nativeFacing));
+                        }
+                        else if(r.HasNpcMatcher)
+                        {
+                            if(NpcLocalPose.TryApply(r,cast.Center,cast.Facing,out var p,out var yaw))Append(result,Geometry(r,p,yaw));
                         }
                         else Append(result,Geometry(r,cast.Center,cast.Facing));
                     }

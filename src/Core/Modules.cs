@@ -13,7 +13,7 @@ public static class ModuleLibrary
     static readonly JsonSerializerOptions Options=new() { UnmappedMemberHandling=JsonUnmappedMemberHandling.Disallow, MaxDepth=8, WriteIndented=true };
     public static readonly IReadOnlyList<Rule> Templates=Array.AsReadOnly(Enum.GetValues<Shape>().Select(s=>new Rule(0,0,s,Label:s.ToString())).ToArray());
     public static bool Valid(ModuleShare? m) => m is {Schema:1,Territory:>0 and <=int.MaxValue,Name:{Length:>0 and <=48},Rules:{Length:>0 and <=MaxModuleRules}} &&
-        !string.IsNullOrWhiteSpace(m.Name) && !m.Name.Any(char.IsControl) && m.Rules.All(r=>r is not null && r.Valid && r.RequiredNpcNameId==0 && !r.Label.Any(char.IsControl) && r.Territory==m.Territory && r.Module==m.Name) &&
+        !string.IsNullOrWhiteSpace(m.Name) && !m.Name.Any(char.IsControl) && m.Rules.All(r=>r is not null && r.Valid && !r.HasNpcMatcher && !r.Label.Any(char.IsControl) && r.Territory==m.Territory && r.Module==m.Name) &&
         m.Rules.GroupBy(r=>r.Action).All(g=>g.Count()<=8) && m.Rules.Distinct().Count()==m.Rules.Length;
     public static string Export(ModuleShare m) => Valid(m)?JsonSerializer.Serialize(m,Options):throw new ArgumentException("規則資料無效");
     public static bool TryImport(string text,out ModuleShare? share)
@@ -97,7 +97,9 @@ public sealed class RuleFrames
                 if(c.TargetCenter is not {} p || c.TargetFacing is not {} f)return false;
                 position=p;direction=f;break;
             case Anchor.Fixed:position=new(r.FixedX,r.FixedY,r.FixedZ);direction=0;break;
-            case Anchor.Caster:break;
+            case Anchor.Caster:
+                if(r.HasNpcMatcher&&!NpcLocalPose.TryApply(r,position,direction,out position,out direction))return false;
+                break;
             case Anchor.NativeSelfCast:
             case Anchor.NativeObservedTarget:
                 return c.NativeGeometry?.TryAnchor(r,c,out position,out direction)==true;
