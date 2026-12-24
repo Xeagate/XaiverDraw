@@ -22,5 +22,11 @@ for token in ["首頁 Home","DrawHome()","fight.Update(","DrawFightLog()","DrawO
     assert token in s,token
 for token in ["UltimateCatalog.Load()","ultimate.Active(client.TerritoryType,config.Enabled,config.EnabledUltimateDuties,config.EnabledUltimateRules)","ultimateFrames.Draw(active && config.Enabled","config.EnabledUltimateDuties","config.EnabledUltimateRules","phase.Rules.Count==0","UltimateCatalog.Partial.Contains","Save();"]:
     assert token in s,token
+theme=(Path(__file__).resolve().parents[1]/'src/Plugin/DrawThemeScope.cs').read_text()
+assert "using var localStyle=new DrawThemeScope(Palette)" in s
+assert "ImGui.SetNextWindowSize(new Vector2(850,700)" in s
+assert "ImGui.PushStyleColor" in theme and "ImGui.PopStyleColor(colors)" in theme and "ImGui.PushStyleVar" in theme and "ImGui.PopStyleVar(vars)" in theme
+assert "GetStyle()" not in theme and "Font" not in theme
+assert "ThemePalette.SafeIndex(config.Theme)" in s and "config.Theme=theme;Save()" in s
 assert "member.Name" not in s and "ContentId" not in s and "obj.Name" not in s
 print('PASS actual entry-point wiring, module gates, observed map/fight source and anonymized local export boundary')

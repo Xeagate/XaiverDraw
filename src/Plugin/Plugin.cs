@@ -23,6 +23,7 @@ public sealed class Config : IPluginConfiguration
     public List<Rule> Rules { get; set; } = [];
     public List<ManualShape> Manual { get; set; } = [];
     public float Zoom { get; set; } = 4;
+    public int Theme { get; set; } = 0;
 }
 public sealed class Plugin : IDalamudPlugin
 {
@@ -33,6 +34,8 @@ public sealed class Plugin : IDalamudPlugin
     readonly ICommandManager commands;
     readonly ICondition condition;
     readonly Config config;
+    ThemePalette Palette=>ThemePalette.All[ThemePalette.SafeIndex(config.Theme)];
+    static readonly string[] ThemeNames=ThemePalette.All.Select(p=>p.Name).ToArray();
     readonly IDataManager data;
     readonly ITextureProvider textures;
     readonly IPartyList party;
@@ -81,7 +84,7 @@ public sealed class Plugin : IDalamudPlugin
         config=pi.GetPluginConfig() as Config ?? new();
         homeIcon=textures.GetFromManifestResource(typeof(Plugin).Assembly,"XaiverDraw.Icon.png");
         var oldVersion=config.Version;
-        config.Version=2;
+        config.Version=2;config.Theme=ThemePalette.SafeIndex(config.Theme);
         config.EnabledUltimateDuties=(config.EnabledUltimateDuties??[]).Where(id=>ultimate.Fights.Any(f=>f.Territory==id)).Distinct().ToList();
         config.EnabledUltimateRules=(config.EnabledUltimateRules??[]).Where(key=>ultimate.Fights.SelectMany(f=>f.Rules).Any(r=>UltimateCatalog.Key(r)==key)).Distinct().ToList();
         config.DisabledModules=(config.DisabledModules??[]).Where(k=>k is not null && k.Territory>0 && k.Name is {Length:>0 and <=48}).Distinct().Take(256).ToList();
@@ -226,10 +229,12 @@ public sealed class Plugin : IDalamudPlugin
     }
     void DrawSettings(bool active,Vector3 center,List<Cast> actors,IReadOnlyList<MapActor> markers,MapIdentity currentMap,IReadOnlyList<StyledSegment> rules,IReadOnlyList<StyledSegment> manual,IReadOnlyList<StyledSegment> draft)
     {
+        using var localStyle=new DrawThemeScope(Palette);
         ImGui.SetNextWindowSize(new Vector2(850,700),ImGuiCond.FirstUseEver);
         if(ImGui.Begin("Xaiver Draw｜機制工作台",ref window))
         {
-            ImGui.TextColored(new Vector4(.65f,.9f,1,1),"Xaiver Draw  •  視覺化工作台");
+            ImGui.TextColored(Palette.Color(Palette.Accent),"XAIVER  /  DRAW");ImGui.SameLine();
+            ImGui.TextColored(Palette.Color(Palette.Muted),"機制視覺化工作台");
             ImGui.TextWrapped("輪廓是自訂預覽，不是正式傷害判定；無自動操作。");
             bool enabled=config.Enabled;
             if(ImGui.Checkbox("啟用讀條規則",ref enabled)){config.Enabled=enabled;Save();}
@@ -265,7 +270,7 @@ public sealed class Plugin : IDalamudPlugin
                 if(ImGui.BeginTabItem("圖形資料庫 Library",nav==5?ImGuiTabItemFlags.SetSelected:ImGuiTabItemFlags.None)) {if(nav==5)nav=-1;DrawObservedLibrary(); DrawLibrary(); ImGui.EndTabItem(); }
                 ImGui.EndTabBar();
             }
-            ImGui.TextColored(new Vector4(1,.85f,.48f,1),message);
+            if(!string.IsNullOrEmpty(message)){ImGui.Separator();ImGui.TextColored(Palette.Color(Palette.Warning),message);}
         }
         ImGui.End();
     }
@@ -288,7 +293,8 @@ public sealed class Plugin : IDalamudPlugin
     }
     void DrawMap(bool active,Vector3 center,List<Cast> actors,IReadOnlyList<MapActor> markers,MapIdentity currentMap,IReadOnlyList<StyledSegment> rules,IReadOnlyList<StyledSegment> manual,IReadOnlyList<StyledSegment> draft)
     {
-        ImGui.TextWrapped("目前地圖／本機觀察回放。僅顯示已載入的角色與地圖，不推測未來機制。");
+        Section("即時地圖","本機觀察與回放");
+        ImGui.TextWrapped("僅顯示已載入的角色與地圖，不推測未來機制。");
         ImGui.Checkbox("記錄戰場（僅記憶體）",ref mapCapture);ImGui.SameLine();
         if(ImGui.Button("清除錄製")){mapRecording.Clear();replay=false;replayIndex=0;}
         ImGui.SameLine();ImGui.Text($"{mapRecording.Frames.Count}/{MapRecording.Capacity} 幀");
@@ -333,7 +339,7 @@ public sealed class Plugin : IDalamudPlugin
             if(io.MouseWheel!=0){mapView.ZoomAt(MathF.Pow(1.15f,io.MouseWheel),ImGui.GetMousePos()-mid);config.Zoom=mapView.Zoom;}
         }
         Vector2 Point(Vector3 p)=>mapView.Screen(new(p.X,p.Z),mid);
-        dl.AddRectFilled(pos,end,0xFF202025);dl.PushClipRect(pos,end,true);
+        dl.AddRectFilled(pos,end,Palette.Packed(Palette.Window),8);dl.PushClipRect(pos,end,true);
         bool real=false;
         if(showMapTexture && mapProjection is {} projection && mapTexture is {} texture &&
             (active || replay) && projection.IsInMap(player) && texture.TryGetWrap(out var wrap,out _) &&
@@ -350,9 +356,9 @@ public sealed class Plugin : IDalamudPlugin
             float startX=MathF.Floor((mapView.Center.X-size.X/2/mapView.Zoom)/step)*step;
             float startZ=MathF.Floor((mapView.Center.Y-size.Y/2/mapView.Zoom)/step)*step;
             for(float x=startX;x<=mapView.Center.X+size.X/2/mapView.Zoom;x+=step)
-            {float sx=mapView.Screen(new(x,0),mid).X;dl.AddLine(new(sx,pos.Y),new(sx,end.Y),0xFF383840,1);}
+            {float sx=mapView.Screen(new(x,0),mid).X;dl.AddLine(new(sx,pos.Y),new(sx,end.Y),Palette.Packed(Palette.Grid),1);}
             for(float z=startZ;z<=mapView.Center.Y+size.Y/2/mapView.Zoom;z+=step)
-            {float sy=mapView.Screen(new(0,z),mid).Y;dl.AddLine(new(pos.X,sy),new(end.X,sy),0xFF383840,1);}
+            {float sy=mapView.Screen(new(0,z),mid).Y;dl.AddLine(new(pos.X,sy),new(end.X,sy),Palette.Packed(Palette.Grid),1);}
         }
         void Lines(IReadOnlyList<StyledSegment> lines){foreach(var l in lines)dl.AddLine(Point(l.Segment.A),Point(l.Segment.B),l.Color,2);}
         Lines(rules);Lines(manual);Lines(draft);
@@ -371,27 +377,57 @@ public sealed class Plugin : IDalamudPlugin
             if(showLabels)dl.AddText(p+new Vector2(8,-9),0xFFFFFFFF,marker.Alias+(marker.Casting?$" 技能 {marker.Action}":""));
         }
         dl.PopClipRect();
+        dl.AddRect(pos,end,Palette.Packed(Palette.Border),8);
         ImGui.Text(real?$"遊戲地圖：{currentMap.MapId}，原生地圖座標；非碰撞判定。":!showMapTexture?"示意圖：已關閉地圖背景。":mapProjection is null?mapNote:"示意圖：地圖紋理未載入、尺寸不符或座標不在圖內。");
         ImGui.Text("左鍵拖曳自由平移、滾輪縮放；綠三角＝自己、藍方形＝隊友、紅圓形＝敵方。");
     }
+    void Section(string title,string description="")
+    {
+        ImGui.Spacing();ImGui.TextColored(Palette.Color(Palette.Accent),title);
+        if(!string.IsNullOrWhiteSpace(description)){ImGui.PushStyleColor(ImGuiCol.Text,Palette.Color(Palette.Muted));ImGui.TextWrapped(description);ImGui.PopStyleColor();}
+        ImGui.Separator();
+    }
     void DrawHome()
     {
-        if(homeIcon is {} icon && icon.TryGetWrap(out var wrap,out _)){ImGui.Image(wrap.Handle,new Vector2(76,76));ImGui.SameLine();}
-        ImGui.BeginGroup();ImGui.TextColored(new Vector4(.55f,.9f,1,1),"Xaiver Draw");ImGui.Text("v0.1.4.0｜繁中機制視覺化工作台");ImGui.TextWrapped("原創、唯讀；本機資料、不自動施放。");ImGui.EndGroup();
-        ImGui.Separator();
-        (string title,string detail,int dest)[] shortcuts=[("模組","依副本管理與啟用規則",1),("快速繪圖","新增讀條規則或手動畫布",2),("戰鬥記錄","本機觀察、篩選及匯出",3),("即時戰場","瀏覽遊戲地圖和角色、回放",4),("資料庫","觀察技能、圖形範本、模組分享",5),("設定","啟用範圍、功能說明",6)];
-        foreach(var entry in shortcuts)
+        if(ImGui.BeginChild("##hero",new Vector2(0,110),true))
         {
-            if(ImGui.Button(entry.title,new Vector2(155,44)))
-            {if(entry.dest==6)ImGui.OpenPopup("首頁設定");else nav=entry.dest;}
-            ImGui.SameLine();ImGui.TextWrapped(entry.detail);
+            var pos=ImGui.GetWindowPos();var size=ImGui.GetWindowSize();var dl=ImGui.GetWindowDrawList();
+            dl.AddRectFilledMultiColor(pos,pos+size,Palette.Packed(Palette.Raised),Palette.Packed(Palette.Hover),Palette.Packed(Palette.Surface),Palette.Packed(Palette.Surface));
+            dl.AddLine(pos+new Vector2(9,2),pos+new Vector2(size.X-9,2),Palette.Packed(Palette.Secondary,140),1.2f);
+            if(homeIcon is {} icon && icon.TryGetWrap(out var wrap,out _)){ImGui.Image(wrap.Handle,new Vector2(76,76));ImGui.SameLine();}
+            ImGui.BeginGroup();
+            ImGui.TextColored(Palette.Color(Palette.Accent),"Xaiver Draw");
+            ImGui.Text("v0.1.5.0｜繁中機制視覺化工作台");
+            ImGui.TextColored(Palette.Color(Palette.Muted),"唯讀・本機觀察・原創資料模組");
+            ImGui.TextColored(Palette.Color(Palette.Secondary),Palette.Name);
+            ImGui.EndGroup();
         }
-        if(ImGui.BeginPopupModal("首頁設定")){DrawHelp();if(ImGui.Button("關閉"))ImGui.CloseCurrentPopup();ImGui.EndPopup();}
-        ImGui.Separator();ImGui.Text($"規則 {config.Rules.Count}　戰鬥事件 {fight.Events.Count}　錄製地圖 {mapRecording.Frames.Count} 幀");
+        ImGui.EndChild();
+        Section("工作區","選擇要開啟的工具");
+        (string title,string detail,int dest)[] shortcuts=[("01  模組","絕本分階段與自訂規則",1),("02  快速繪圖","新增讀條規則或手動畫布",2),("03  戰鬥記錄","本機觀察、篩選及匯出",3),("04  即時戰場","地圖、角色與回放",4),("05  資料庫","觀察技能、圖形範本與分享",5),("06  設定","主題配色與功能說明",6)];
+        int columns=ImGui.GetContentRegionAvail().X>=510?2:1;
+        if(ImGui.BeginTable("##home-cards",columns,ImGuiTableFlags.SizingStretchSame))
+        {
+            foreach(var entry in shortcuts)
+            {
+                ImGui.TableNextColumn();ImGui.PushID(entry.dest);
+                if(ImGui.BeginChild("##shortcut",new Vector2(0,92),true))
+                {
+                    if(ImGui.Button(entry.title,new Vector2(-1,32)))
+                    {if(entry.dest==6)ImGui.OpenPopup("首頁設定");else nav=entry.dest;}
+                    ImGui.TextWrapped(entry.detail);
+                    if(ImGui.BeginPopupModal("首頁設定")){DrawHelp();if(ImGui.Button("關閉"))ImGui.CloseCurrentPopup();ImGui.EndPopup();}
+                }
+                ImGui.EndChild();ImGui.PopID();
+            }
+            ImGui.EndTable();
+        }
+        Section("本機狀態");
+        ImGui.Text($"自訂規則 {config.Rules.Count}　｜　戰鬥事件 {fight.Events.Count}　｜　錄製地圖 {mapRecording.Frames.Count} 幀");
     }
     void DrawActorPanel()
     {
-        ImGui.Text(replay?"回放角色（唯讀）":"即時角色（僅已觀察）");
+        Section(replay?"回放角色（唯讀）":"即時角色");
         ImGui.InputText("搜尋角色／ID",ref actorSearch,128);
         if(!replay&&ImGui.Button("回到自己"))selected=0;
         foreach(var a in displayMarkers.Where(a=>MatchesText($"{a.Alias} {a.Action}",actorSearch)))
@@ -410,7 +446,8 @@ public sealed class Plugin : IDalamudPlugin
     static string KindName(FightKind k)=>k switch{FightKind.CastStart=>"讀條開始",FightKind.CastVisible=>"首次看到讀條",FightKind.CastStop=>"讀條停止",FightKind.StatusGain=>"狀態新增",FightKind.StatusLoss=>"狀態消失",FightKind.Death=>"倒下",FightKind.Revive=>"復原",_=>"未確認"};
     void DrawFightLog()
     {
-        ImGui.TextWrapped("本機觀察記錄，非伺服器封包、命中、傷害或機制判定。角色姓名與帳號不讀取。");
+        Section("戰鬥記錄","篩選與本機匯出");
+        ImGui.TextWrapped("本機觀察，非伺服器封包、命中、傷害或機制判定。角色姓名與帳號不讀取。");
         ImGui.Checkbox("啟用記錄",ref fightEnabled);ImGui.SameLine();ImGui.Checkbox("僅副本",ref dutyOnly);ImGui.SameLine();ImGui.Checkbox("暫停",ref fightPaused);
         ImGui.Checkbox("自動捲動",ref autoScroll);ImGui.SameLine();if(ImGui.Button("跳到最新")){jumpLatest=true;pullFilter=-1;}
         ImGui.SameLine();if(ImGui.Button("清空戰鬥記錄"))ImGui.OpenPopup("清空記錄?");
@@ -457,7 +494,8 @@ public sealed class Plugin : IDalamudPlugin
     }
     void DrawObservedLibrary()
     {
-        ImGui.TextWrapped("依本機戰鬥觀察區域整理；讀條可建立草稿，狀態暫不支援作為觸發條件。");
+        Section("本機觀察資料","依區域整理");
+        ImGui.TextWrapped("讀條可建立草稿，狀態暫不支援作為觸發條件。");
         var entries=fight.Events.Where(e=>e.Id>0 && (e.ActorKind==ActorKind.Hostile || e.Kind is FightKind.StatusGain or FightKind.StatusLoss)).GroupBy(e=>(e.Zone.Territory,e.Id,Status:e.Kind is FightKind.StatusGain or FightKind.StatusLoss)).ToArray();
         if(ImGui.BeginTable("lib-observed",2,ImGuiTableFlags.Resizable))
         {
@@ -504,6 +542,7 @@ public sealed class Plugin : IDalamudPlugin
     }
     void DrawManual()
     {
+        Section("手動畫布","幾何、位置與預覽");
         ImGui.TextWrapped("可同時建立多個圖形；與讀條規則獨立。預覽與遊戲輪廓只在本視窗開啟時顯示。");
         ShapeInputs();
         ImGui.InputFloat("X 位移",ref dx);ImGui.InputFloat("Z 位移",ref dz);ImGui.InputFloat("旋轉角度",ref heading);
@@ -537,6 +576,7 @@ public sealed class Plugin : IDalamudPlugin
     }
     void DrawRules()
     {
+        Section("讀條規則","區域、技能、定位與形狀");
         if(ImGui.Button("帶入目前區域"))territory=(int)Math.Min(client.TerritoryType,int.MaxValue);
         ImGui.InputInt("區域 ID",ref territory);ImGui.InputText("模組名稱",ref moduleName,128);ImGui.InputInt("敵方技能 ID",ref action);ShapeInputs();
         ImGui.Combo("定位方式",ref anchorType,Anchors,Anchors.Length);
@@ -579,7 +619,7 @@ public sealed class Plugin : IDalamudPlugin
     }
     void DrawModules()
     {
-        ImGui.TextColored(new Vector4(.55f,.9f,1,1),"內建絕本｜7 場");
+        Section("內建絕本｜7 場");
         ImGui.TextWrapped("15 個已觀察讀條的幾何範圍（12 簡單、3 僅首段），不是完整機制。每場總開關和個別規則預設皆關閉，階段僅整理，非自動階段偵測。");
         if(ultimate.Error is {} error)ImGui.TextWrapped(error);
         foreach(var fight in ultimate.Fights)
@@ -607,7 +647,7 @@ public sealed class Plugin : IDalamudPlugin
                             if(ImGui.Checkbox("##builtin-rule",ref enabled))
                             {if(enabled)config.EnabledUltimateRules.Add(key);else config.EnabledUltimateRules.Remove(key);Save();}
                             ImGui.SameLine();ImGui.TextWrapped($"{r.Label}　技能 {r.Action}　{Shapes[(int)r.Shape]}");
-                            if(UltimateCatalog.Partial.Contains((r.Territory,r.Action)))ImGui.TextColored(new Vector4(1,.73f,.42f,1),"僅初始／首段讀條範圍，不含後續移動、地雷或地板效果。");
+                            if(UltimateCatalog.Partial.Contains((r.Territory,r.Action)))ImGui.TextColored(Palette.Color(Palette.Warning),"僅初始／首段讀條範圍，不含後續移動、地雷或地板效果。");
                             if(r.Territory==777&&r.Action==11078)ImGui.TextDisabled("只在棘羽仍可被觀察為活著且敵對、正在原生讀條時繪製。");
                             ImGui.PopID();
                         }
@@ -619,7 +659,7 @@ public sealed class Plugin : IDalamudPlugin
             }
             ImGui.PopID();
         }
-        ImGui.Separator();ImGui.TextColored(new Vector4(.55f,.9f,1,1),"自訂模組｜與內建絕本分開");
+        Section("自訂模組","與內建絕本分開");
         ImGui.TextWrapped("模組依區域和名稱分組。原有規則保留在自訂模組；沒有內建副本技能 ID。");
         foreach(var group in config.Rules.GroupBy(r=>new ModuleKey(r.Territory,r.Module)).ToArray())
         {
@@ -641,7 +681,8 @@ public sealed class Plugin : IDalamudPlugin
     }
     void DrawLibrary()
     {
-        ImGui.TextWrapped("內建只有幾何範本，未提供任何未核實的副本技能 ID。");
+        Section("圖形範本和分享");
+        ImGui.TextWrapped("幾何範本不提供未核實的副本技能 ID。");
         foreach(var template in ModuleLibrary.Templates)
         {
             ImGui.PushID((int)template.Shape);
@@ -671,6 +712,11 @@ public sealed class Plugin : IDalamudPlugin
     }
     void DrawHelp()
     {
+        Section("外觀","主題只套用在 Xaiver Draw 視窗");
+        int theme=ThemePalette.SafeIndex(config.Theme);
+        if(ImGui.Combo("主題配色",ref theme,ThemeNames,ThemeNames.Length)){config.Theme=theme;Save();}
+        ImGui.TextWrapped("深色玻璃質感、柔和邊緣光與清晰文字。切換後下一個畫面生效。");
+        Section("使用說明");
         ImGui.TextWrapped("手動畫布以自己或選定的敵方 NPC 為基準。讀條規則支援施法者、自己、原生讀條目標及固定座標。延遲為本機首次觀察後計時，不是命中訊號；不支援地面指定點或複雜多段機制。離線僅為示意設計。");
         ImGui.TextWrapped("資料只存在本機，遊戲外掛不會修改遊戲目標、移動、施放技能或聯網。");
     }

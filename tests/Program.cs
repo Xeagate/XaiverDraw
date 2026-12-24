@@ -147,4 +147,14 @@ var builtinActive=catalog.Active(builtIn.Territory,true,[builtIn.Territory],[sta
 Check(builtinActive.Length==1&&builtinActive[0].Enabled&&UltimateCatalog.Key(builtinActive[0])==stable,"both gates unlock exactly one stable rule");
 Check(new RuleFrames().Draw(true,builtIn.Territory,builtinActive,[c with{Territory=builtIn.Territory,Action=builtIn.Action}],default,0,1).Count>0,"embedded catalog reaches real RuleFrames");
 Check(new RuleFrames().Draw(true,builtIn.Territory,builtinActive,[c with{Territory=builtIn.Territory,Action=builtIn.Action,NativeAction=false}],default,0,1).Count==0,"embedded rule rejects non native");
+Check(ThemePalette.All.Count==3&&ThemePalette.All.Select(p=>p.Name).Distinct().Count()==3,"three distinct curated themes");
+Check(ThemePalette.SafeIndex(-1)==0&&ThemePalette.SafeIndex(999)==0&&ThemePalette.SafeIndex(2)==2,"invalid config theme falls back");
+foreach(var p in ThemePalette.All)
+{
+    Check(new[]{p.Window,p.Surface,p.Raised,p.Hover,p.Selected}.All(bg=>ThemePalette.Contrast(p.Text,bg)>=4.5),$"{p.Name} primary text contrast");
+    Check(new[]{p.Window,p.Surface,p.Raised,p.Hover,p.Selected}.All(bg=>ThemePalette.Contrast(p.Muted,bg)>=4.5),$"{p.Name} muted text contrast");
+    Check(new[]{p.Window,p.Surface,p.Raised,p.Hover}.All(bg=>ThemePalette.Contrast(p.Accent,bg)>=4.5),$"{p.Name} accent contrast");
+    Check(ThemePalette.Contrast(p.Warning,p.Window)>=4.5,$"{p.Name} warning contrast");
+    Check(p.Color(p.Text).W==1&&p.Color(p.Window).W==1&&p.Packed(0x112233)==0xff332211,$"{p.Name} opaque text/surface and packed ABGR");
+}
 Console.WriteLine($"{passed} PASS");
