@@ -199,6 +199,7 @@ Check(fitPos.X<=380&&fitPos.Y<=280&&fitPos.X>=20&&fitPos.Y>=20,"fit target withi
 Check(!fitView.Fit([self,foe],new(float.NaN,300)),"invalid viewport fails closed");
 NativeCastProofTests.Run(Check);
 UcobHazardTests.Run(Check);
+UcobPartySharedTests.Run(Check);
 var ucob=catalog.Fights.Single(f=>f.Code=="UCOB");
 Check(ucob.Rules.Count()==4&&ucob.Phases.Single(p=>p.Name=="P3").Rules.Count==2&&ucob.Phases.Single(p=>p.Name=="P5").Rules.Count==2,"UCoB proven P3/P5 four total");
 Check(ucob.Phases.Where(p=>p.Name is "P1" or "P2" or "P4").All(p=>p.Rules.Count==0),"UCoB unsupported phases unchanged");

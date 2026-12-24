@@ -23,6 +23,7 @@ public sealed class Config : IPluginConfiguration
     public List<uint> EnabledUltimateDuties {get;set;}=[];
     public List<string> EnabledUltimateRules {get;set;}=[];
     public List<string> EnabledUcobHazards {get;set;}=[];
+    public List<string> EnabledUcobPartyShared {get;set;}=[];
     public bool Enabled { get; set; }
     public List<Rule> Rules { get; set; } = [];
     public List<ManualShape> Manual { get; set; } = [];
@@ -104,6 +105,7 @@ public sealed class Plugin : IDalamudPlugin
         config.EnabledUltimateDuties=(config.EnabledUltimateDuties??[]).Where(id=>ultimate.Fights.Any(f=>f.Territory==id)).Distinct().ToList();
         config.EnabledUltimateRules=(config.EnabledUltimateRules??[]).Where(key=>ultimate.Fights.SelectMany(f=>f.Rules).Any(r=>UltimateCatalog.Key(r)==key)).Distinct().ToList();
         config.EnabledUcobHazards=(config.EnabledUcobHazards??[]).Where(key=>UcobHazards.Catalog.Any(h=>h.Key==key)).Distinct().ToList();
+        config.EnabledUcobPartyShared=(config.EnabledUcobPartyShared??[]).Where(key=>UcobPartyShared.Catalog.Any(h=>h.Key==key)).Distinct().ToList();
         config.DisabledModules=(config.DisabledModules??[]).Where(k=>k is not null && k.Territory>0 && k.Name is {Length:>0 and <=48}).Distinct().Take(256).ToList();
         config.Rules=(config.Rules ?? []).Where(r=>r is not null).Select(r=>oldVersion<2?r with{Module="自訂",Label=r.Label??"",Color=RuleColor}:r).Where(r=>r.Valid).Take(DrawEngine.MaxRules).Distinct().ToList();
         config.Manual=(config.Manual ?? []).Where(s=>s is not null && s.Valid).Select(s=>oldVersion<2?s with{Geometry=s.Geometry with{Color=ManualColor}}:s).Take(Arena.MaxManual).ToList();
@@ -169,7 +171,12 @@ public sealed class Plugin : IDalamudPlugin
         var idle=new List<Cast>();
         var enabledRules=config.Rules.Where(r=>!config.DisabledModules.Contains(new(r.Territory,r.Module))).ToArray();
         var builtinRules=ultimate.Active(client.TerritoryType,config.Enabled,config.EnabledUltimateDuties,config.EnabledUltimateRules).ToArray();
-        var nativeActions=enabledRules.Concat(builtinRules).Where(r=>r.Enabled&&r.Valid&&r.Territory==client.TerritoryType&&
+        bool inDuty=condition[ConditionFlag.BoundByDuty]||condition[ConditionFlag.BoundByDuty56]||condition[ConditionFlag.BoundByDuty95];
+        var extraRules=UcobPartyShared.Active(active&&config.Enabled&&ultimate.Error is null,client.TerritoryType,inDuty,
+            condition[ConditionFlag.InCombat],config.EnabledUltimateDuties,config.EnabledUcobPartyShared).ToArray();
+        var extraCastRules=extraRules.Where(r=>r.Trigger!=UcobTrigger.Status).ToArray();
+        var extraCasts=new List<UcobCastObservation>();
+        var nativeActions=enabledRules.Concat(builtinRules).Concat(extraCastRules.Select(r=>r.Geometry)).Where(r=>r.Enabled&&r.Valid&&r.Territory==client.TerritoryType&&
             r.Anchor is Anchor.NativeSelfCast or Anchor.NativeObservedTarget).Select(r=>r.Action).ToHashSet();
         bool needsNative=active&&config.Enabled&&nativeActions.Count>0;
         nativeCasts.BeginFrame(needsNative,client.TerritoryType,elapsed.Elapsed.TotalSeconds);
@@ -183,10 +190,14 @@ public sealed class Plugin : IDalamudPlugin
             if(list.Count>=DrawEngine.MaxActors) continue;
             var castTargetId=npc.IsCasting?npc.CastTargetObjectId:0;
             var target=castTargetId!=0?objects.SearchById(castTargetId):null;
+            var oid=npc.BaseId;
             var snapshot=new Cast(client.TerritoryType,npc.CastActionId,npc.GameObjectId,true,npc.IsCasting,
                 npc.CastActionType==(byte)FFXIVClientStructs.FFXIV.Client.Game.ActionType.Action,npc.Position,npc.Rotation,npc.CurrentCastTime,npc.TotalCastTime,target?.Position,target?.Rotation,castTargetId);
             if(needsNative&&snapshot.Casting&&snapshot.NativeAction&&nativeActions.Contains(snapshot.Action))
                 snapshot=snapshot with{NativeGeometry=ReadNativeCast(npc,snapshot,target)};
+            if(extraCastRules.Any(r=>r.Id==snapshot.Action&&r.CasterOid==oid))
+                extraCasts.Add(new(snapshot,oid,npc.BaseId==oid&&npc.GameObjectId==snapshot.ObjectId&&!npc.IsDead&&npc.IsCasting&&
+                    npc.CastActionId==snapshot.Action&&npc.CastTargetObjectId==snapshot.TargetId));
             list.Add(snapshot);
             if(actors.Count>=DrawEngine.MaxActors && (!window || observed.Count>=MapRecording.MaxActors)) break;
         }
@@ -201,7 +212,6 @@ public sealed class Plugin : IDalamudPlugin
         var manualFacing=anchor?.Facing??facing;
         var customLines=frames.Draw(active && config.Enabled,client.TerritoryType,enabledRules,actors,center,facing,elapsed.Elapsed.TotalSeconds);
         var builtinLines=ultimateFrames.Draw(active && config.Enabled,client.TerritoryType,builtinRules,actors,center,facing,elapsed.Elapsed.TotalSeconds);
-        bool inDuty=condition[ConditionFlag.BoundByDuty]||condition[ConditionFlag.BoundByDuty56]||condition[ConditionFlag.BoundByDuty95];
         var hazardRules=UcobHazards.Active(active&&config.Enabled&&ultimate.Error is null,client.TerritoryType,inDuty,
             condition[ConditionFlag.InCombat],config.EnabledUltimateDuties,config.EnabledUcobHazards).ToArray();
         var hazardSamples=new List<UcobEventSample>();
@@ -215,7 +225,10 @@ public sealed class Plugin : IDalamudPlugin
             }
         }
         var hazardLines=UcobHazards.Frame(hazardRules.Length>0,client.TerritoryType,hazardRules,hazardSamples);
-        var ruleLines=customLines.Concat(builtinLines).Concat(hazardLines).Take(DrawEngine.MaxSegments).ToArray();
+        var extraParty=extraRules.Any(r=>r.Trigger!=UcobTrigger.SharedSelfCast)?
+            ReadUcobParty(extraRules.Any(r=>r.Trigger==UcobTrigger.Status),local!.GameObjectId):[];
+        var extraLines=UcobPartyShared.Frame(extraRules.Length>0,client.TerritoryType,extraRules,extraCasts,extraParty,local?.GameObjectId??0);
+        var ruleLines=customLines.Concat(builtinLines).Concat(hazardLines).Concat(extraLines).Take(DrawEngine.MaxSegments).ToArray();
         var manualLines=ManualLines(config.Manual,manualCenter,manualFacing);
         var draftLines=preview?ManualLines([manualDraftActive?ManualDraft():manualDraft],manualCenter,manualFacing):[];
         var currentMap=new MapIdentity(client.TerritoryType,client.MapId);
@@ -286,6 +299,50 @@ public sealed class Plugin : IDalamudPlugin
             native->Position==nativePosition&&ev.Address==address&&ev.GameObjectId==id&&ev.BaseId==oid&&ev.Position==center&&ev.ObjectKind==ObjectKind.EventObj;
         return new(zone,id,oid,kind,center,nativeId,nativeOid,nativeKind,state,ev.GameObjectId,ev.BaseId,
             ev.ObjectKind==ObjectKind.EventObj,ev.Position,reState,stable);
+    }
+
+    // Public party and status lists only; require exactly eight stable party identities.
+    IReadOnlyList<UcobPartyActor> ReadUcobParty(bool readStatuses,ulong localId)
+    {
+        try
+        {
+            if(party.Length!=8||localId==0)return [];
+            var roster=party.Take(8).ToArray();
+            if(roster.Length!=8)return [];
+            var result=new List<UcobPartyActor>();
+            foreach(var member in roster)
+            {
+                if(member.GameObject is not IPlayerCharacter player||member.EntityId!=player.EntityId)return [];
+                var id=player.GameObjectId;var entity=player.EntityId;var pos=player.Position;bool alive=!player.IsDead&&player.CurrentHp>0;
+                var statuses=new List<UcobStatus>();
+                if(readStatuses&&alive)
+                {
+                    var first=player.StatusList.Where(st=>st.StatusId==466).Take(2)
+                        .Select(st=>(st.StatusId,st.SourceId,Param:(uint)st.Param,st.RemainingTime)).ToArray();
+                    var second=player.StatusList.Where(st=>st.StatusId==466).Take(2)
+                        .Select(st=>(st.StatusId,st.SourceId,Param:(uint)st.Param,st.RemainingTime)).ToArray();
+                    if(first.Length==1&&second.Length==1)
+                    {
+                        var a=first[0];var b=second[0];
+                        statuses.Add(new(a.StatusId,a.SourceId,a.Param,a.RemainingTime,b.StatusId,b.SourceId,b.Param,b.RemainingTime));
+                    }
+                }
+                bool stable=member.GameObject?.GameObjectId==id&&member.EntityId==entity&&player.GameObjectId==id&&
+                    player.EntityId==entity&&player.Position==pos&&alive==(!player.IsDead&&player.CurrentHp>0);
+                result.Add(new(id,entity,pos,alive,stable,statuses));
+            }
+            if(party.Length!=8)return [];
+            var reread=party.Take(8).ToArray();
+            if(reread.Length!=8)return [];
+            for(int i=0;i<8;i++)
+            {
+                var r=result[i];
+                if(reread[i].GameObject is not IPlayerCharacter player||reread[i].EntityId!=r.EntityId||
+                    player.GameObjectId!=r.Id||player.EntityId!=r.EntityId||player.Position!=r.Position||
+                    r.Alive!=(!player.IsDead&&player.CurrentHp>0))return [];
+            }
+            return result;
+        }catch(Exception){return [];}
     }
 
     static string PlayerAlias(IGameObject actor,bool self,int slot)
@@ -588,7 +645,7 @@ public sealed class Plugin : IDalamudPlugin
             ImGui.Image(wrap.Handle,new Vector2(64,64));FlowNext(22);
         }
         ImGui.BeginGroup();
-        ImGui.TextWrapped("v0.1.9.0｜機制視覺化工作台");
+        ImGui.TextWrapped("v0.1.10.0｜機制視覺化工作台");
         ImGui.TextWrapped($"主題：{Palette.Name}");
         ImGui.TextWrapped("本機觀察與自訂機制預覽");
         ImGui.EndGroup();
@@ -850,7 +907,7 @@ public sealed class Plugin : IDalamudPlugin
     void DrawModules()
     {
         Section("內建絕本｜7 場");
-        ImGui.TextWrapped("47 個已驗證來源的讀條幾何（15 既有、32 需原生讀條證明）及絕巴哈姆特 3 個已生成地面危害，不是完整機制。每場總開關和個別規則預設皆關閉，階段僅整理，非自動階段偵測。");
+        ImGui.TextWrapped("47 個已驗證來源的讀條幾何（15 既有、32 需原生讀條證明）及絕巴哈姆特 3 個已生成地面危害、8 個狀態／首段散開／共用讀條規則，不是完整機制。每場總開關和個別規則預設皆關閉，階段僅整理，非自動階段偵測。");
         if(ultimate.Error is {} error)ImGui.TextWrapped(error);
         foreach(var fight in ultimate.Fights)
         {
@@ -863,17 +920,19 @@ public sealed class Plugin : IDalamudPlugin
             }
             FlowNext();
             var ucob=fight.Territory==UcobHazards.Territory;
-            var fightSummary=ucob?$"{fight.Rules.Count()} 個讀條＋{UcobHazards.Catalog.Count} 個地面規則":$"{fight.Rules.Count()} 個讀條範圍";
+            var fightSummary=ucob?$"{fight.Rules.Count()} 個讀條＋{UcobHazards.Catalog.Count} 個地面＋{UcobPartyShared.Catalog.Count} 個其他規則":$"{fight.Rules.Count()} 個讀條範圍";
             if(ImGui.TreeNode($"{fight.Name}（{fight.Code}）｜{fightSummary}"))
             {
                 foreach(var phase in fight.Phases)
                 {
                     ImGui.PushID(phase.Name);
                     var phaseHazards=ucob?UcobHazards.ForPhase(phase.Name).ToArray():[];
-                    var phaseSummary=phaseHazards.Length>0?$"{phase.Rules.Count} 個讀條＋{phaseHazards.Length} 個地面（共用另列）":phase.Rules.Count==0?"尚未實作":$"{phase.Rules.Count} 個讀條範圍";
+                    var phaseExtras=ucob?UcobPartyShared.ForPhase(phase.Name).ToArray():[];
+                    var phaseSummary=phaseExtras.Length>0?$"{phase.Rules.Count} 個讀條＋{phaseHazards.Length} 個地面＋{phaseExtras.Length} 個其他（共用另列）":phaseHazards.Length>0?$"{phase.Rules.Count} 個讀條＋{phaseHazards.Length} 個地面（共用另列）":phase.Rules.Count==0?"尚未實作":$"{phase.Rules.Count} 個讀條範圍";
                     if(ImGui.TreeNode($"{phase.Name}｜{phaseSummary}"))
                     {
-                        if(phase.Rules.Count==0)ColoredWrap(Palette.Color(Palette.Muted),phaseHazards.Length>0?"無獨立讀條規則；地面危害另列。":"此階段目前沒有可靠可用的規則。");
+                        if(phase.Rules.Count==0)ColoredWrap(Palette.Color(Palette.Muted),phaseExtras.Length>0?"無獨立讀條規則；其他規則另列。":phaseHazards.Length>0?"無獨立讀條規則；地面危害另列。":"此階段目前沒有可靠可用的規則。");
+                        foreach(var h in phaseExtras)ColoredWrap(Palette.Color(Palette.Muted),$"{h.Name}：下方其他規則統一開關；只顯示已觀察條件。");
                         foreach(var h in phaseHazards)ColoredWrap(Palette.Color(Palette.Muted),$"{h.Name}：下方地面規則統一開關；不做階段辨識。");
                         foreach(var r in phase.Rules)
                         {
@@ -900,6 +959,19 @@ public sealed class Plugin : IDalamudPlugin
                         if(ImGui.Checkbox("##event-hazard",ref on)){if(on)config.EnabledUcobHazards.Add(h.Key);else config.EnabledUcobHazards.Remove(h.Key);Save();}
                         FlowNext();ImGui.TextWrapped($"{h.Phases}｜{h.Name}　半徑 {h.Radius} yalms");
                         ColoredWrap(Palette.Color(Palette.Muted),"僅目前存在且狀態一致的地面物件，不預測生成動作、路徑或下一次攻擊。");
+                        ImGui.PopID();
+                    }
+                    ImGui.TreePop();
+                }
+                if(ucob&&ImGui.TreeNode("其他已觀察規則｜8 項（共用階段另標）"))
+                {
+                    foreach(var h in UcobPartyShared.Catalog)
+                    {
+                        ImGui.PushID(h.Key);
+                        bool on=config.EnabledUcobPartyShared.Contains(h.Key);
+                        if(ImGui.Checkbox("##party-shared",ref on)){if(on)config.EnabledUcobPartyShared.Add(h.Key);else config.EnabledUcobPartyShared.Remove(h.Key);Save();}
+                        FlowNext();ImGui.TextWrapped($"{h.Phase}｜{h.Name}");
+                        ColoredWrap(Palette.Color(Palette.Muted),h.Trigger==UcobTrigger.Status?"需完整隊伍及仍有效的無來源狀態；不推測後續爆炸。":h.Trigger==UcobTrigger.PartySpread?"僅首段原生讀條且八人均存活、身份位置完整一致；不續畫後續傷害。":"共用 P2/P3；只畫已證明的原生自體讀條，不辨識階段、不預測引導。");
                         ImGui.PopID();
                     }
                     ImGui.TreePop();

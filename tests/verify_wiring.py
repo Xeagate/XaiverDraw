@@ -66,3 +66,10 @@ assert not re.search(r'->\w+\s*=(?!=)',body)
 assert 'objects.EventObjects' in s and 'UcobHazards.Active(active&&config.Enabled&&ultimate.Error is null' in s
 assert 'config.EnabledUcobHazards' in s and 'Concat(hazardLines)' in s
 print('PASS exact scoped read-only event object boundary, no write/hook')
+assert 'ReadUcobParty(' in s and 'player.StatusList.Where(st=>st.StatusId==466)' in s
+party_body=s.split('IReadOnlyList<UcobPartyActor> ReadUcobParty',1)[1].split('static string PlayerAlias',1)[0]
+assert 'party.Length!=8' in party_body and 'member.EntityId!=player.EntityId' in party_body and 'player.Position!=r.Position' in party_body
+assert 'unsafe ' not in party_body and 'SourceObject' not in party_body and 'ContentId' not in party_body
+assert 'UcobPartyShared.Active(active&&config.Enabled&&ultimate.Error is null' in s and 'Concat(extraLines)' in s
+assert 'r.CasterOid==oid' in s and 'npc.BaseId==oid' in s and 'config.EnabledUcobPartyShared' in s
+print('PASS UCoB public status/party exact identity and existing typed cast boundary')
