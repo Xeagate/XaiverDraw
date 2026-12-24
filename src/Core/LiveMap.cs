@@ -7,6 +7,21 @@ public sealed record MapActor(ulong Id,ActorKind Kind,Vector3 Position,float Fac
 {
     public bool Valid => Id!=0 && Enum.IsDefined(Kind) && DrawEngine.IsFinite(Position) && float.IsFinite(Facing);
 }
+public static class MapNpcLabels
+{
+    public static string Get(ActorKind kind,uint id,string? gameName,string? sheetName=null)
+    {
+        // A player name must never reach this display helper, even if called incorrectly.
+        if(kind is not (ActorKind.Hostile or ActorKind.FriendlyNpc))return kind==ActorKind.Self?"自己":kind==ActorKind.Party?"隊友":"附近玩家";
+        static string? Clean(string? input)
+        {
+            if(string.IsNullOrWhiteSpace(input))return null;
+            var value=new string(input.Where(c=>!char.IsControl(c)).ToArray()).Trim();
+            return value.Length==0?null:value[..Math.Min(80,value.Length)];
+        }
+        return Clean(gameName)??Clean(sheetName)??$"NPC #{id}";
+    }
+}
 public sealed record MapIdentity(uint Territory,uint MapId);
 public sealed record MapProjection(MapIdentity Identity,int SizeFactor,int OffsetX,int OffsetZ,string AssetId)
 {

@@ -1,0 +1,2 @@
+# Preserve exact upstream evidence-pack README bytes for SHA256 validation.
+src/Core/UltimatePack/README.md whitespace=-blank-at-eol

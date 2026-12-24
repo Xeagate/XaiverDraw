@@ -1,0 +1,49 @@
+{
+  "Schema": 1,
+  "Territory": 1363,
+  "Name": "絕妖星亂舞",
+  "Rules": [
+    {
+      "Territory": 1363,
+      "Action": 47890,
+      "Shape": 0,
+      "Radius": 15,
+      "Inner": 0,
+      "Angle": 90,
+      "Width": 6,
+      "Length": 15,
+      "Enabled": false,
+      "Label": "P3｜暴雷（讀條圈）",
+      "Module": "絕妖星亂舞",
+      "Color": 4284982527,
+      "Anchor": 0,
+      "FixedX": 0,
+      "FixedY": 0,
+      "FixedZ": 0,
+      "Heading": 0,
+      "Delay": 0,
+      "Duration": 0
+    },
+    {
+      "Territory": 1363,
+      "Action": 47927,
+      "Shape": 0,
+      "Radius": 8,
+      "Inner": 0,
+      "Angle": 90,
+      "Width": 6,
+      "Length": 15,
+      "Enabled": false,
+      "Label": "P5｜遺棄末地（初始讀條圈）",
+      "Module": "絕妖星亂舞",
+      "Color": 4284982527,
+      "Anchor": 0,
+      "FixedX": 0,
+      "FixedY": 0,
+      "FixedZ": 0,
+      "Heading": 0,
+      "Delay": 0,
+      "Duration": 0
+    }
+  ]
+}

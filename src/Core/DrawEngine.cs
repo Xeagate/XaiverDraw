@@ -3,21 +3,27 @@ using System.Text.Json.Serialization;
 
 namespace XaiverDraw.Core;
 public enum Shape { Circle, Ring, Cone, Rectangle, Line, Tower, Laser, Knockback }
-public enum Anchor { Caster, Local, ObservedTarget, Fixed }
+public enum Anchor { Caster, Local, ObservedTarget, Fixed, NativeSelfCast, NativeObservedTarget }
 public sealed record Rule(uint Territory, uint Action, Shape Shape, float Radius = 10, float Inner = 5,
     float Angle = 90, float Width = 6, float Length = 15, bool Enabled = true, string Label = "", string Module = "自訂", uint Color = 0xFF67A4FF,
     Anchor Anchor = Anchor.Caster, float FixedX=0,float FixedY=0,float FixedZ=0,float Heading=0, float Delay=0,float Duration=0)
 {
     [JsonIgnore] public bool Valid => Territory is > 0 and <= int.MaxValue && Action is > 0 and <= int.MaxValue && GeometryValid && Module is { Length: >0 and <=48 } && Label is { Length: <=48 } &&
-        Enum.IsDefined(Anchor) && Finite(FixedX,-10000,10000) && Finite(FixedY,-10000,10000) && Finite(FixedZ,-10000,10000) &&
+        Enum.IsDefined(Anchor) && NativeAnchorValid && Finite(FixedX,-10000,10000) && Finite(FixedY,-10000,10000) && Finite(FixedZ,-10000,10000) &&
         Finite(Heading,-360,360) && Finite(Delay,0,30) && Finite(Duration,0,30) && (Delay==0 || Duration>0);
+    [JsonIgnore] public bool NativeAnchorValid => Anchor switch
+    {
+        Anchor.NativeSelfCast => Shape is Shape.Circle or Shape.Ring or Shape.Cone or Shape.Rectangle && Heading==0 && Delay==0 && Duration==0 && FixedX==0 && FixedY==0 && FixedZ==0,
+        Anchor.NativeObservedTarget => Shape is Shape.Circle or Shape.Ring && Heading==0 && Delay==0 && Duration==0 && FixedX==0 && FixedY==0 && FixedZ==0,
+        _=>true
+    };
     [JsonIgnore] public bool GeometryValid => Enum.IsDefined(Shape) && Finite(Radius, .5f, 100) &&
         Finite(Inner, 0, 100) && (Shape != Shape.Ring || Inner >= .5f && Inner < Radius) &&
         Finite(Angle, 1, 360) && Finite(Width, .5f, 100) && Finite(Length, .5f, 100);
     static bool Finite(float x, float min, float max) => float.IsFinite(x) && x >= min && x <= max;
 }
 public record Cast(uint Territory, uint Action, ulong ObjectId, bool Enemy, bool Casting, bool NativeAction,
-    Vector3 Center, float Facing, float Current, float Total, Vector3? TargetCenter=null,float? TargetFacing=null,ulong TargetId=0);
+    Vector3 Center, float Facing, float Current, float Total, Vector3? TargetCenter=null,float? TargetFacing=null,ulong TargetId=0,NativeCastGeometry? NativeGeometry=null);
 public record Segment(Vector3 A, Vector3 B);
 public static class DrawEngine
 {
@@ -26,7 +32,9 @@ public static class DrawEngine
     public static bool Matches(Rule r, Cast c) => r.Enabled && r.Valid && c.Enemy && c.Casting && c.NativeAction &&
         c.ObjectId != 0 && c.Territory == r.Territory && c.Action == r.Action &&
         IsFinite(c.Center) && float.IsFinite(c.Facing) && float.IsFinite(c.Current) && float.IsFinite(c.Total) &&
-        c.Current >= 0 && c.Total > 0 && c.Current < c.Total;
+        c.Current >= 0 && c.Total > 0 && c.Current < c.Total &&
+        (r.Anchor is not (Anchor.NativeSelfCast or Anchor.NativeObservedTarget) ||
+         c.NativeGeometry?.TryAnchor(r,c,out _,out _)==true);
     public static IReadOnlyList<Segment> Geometry(Rule r, Vector3 center, float facing)
     {
         if (!r.GeometryValid || !IsFinite(center) || !float.IsFinite(facing)) return [];
@@ -85,7 +93,15 @@ public static class DrawEngine
         foreach(var cast in casts.Take(MaxActors).DistinctBy(c=>c.ObjectId))
             if(cast.Territory==territory && selected.TryGetValue(cast.Action,out var matching))
                 foreach (var r in matching)
-                    if (Matches(r,cast)) Append(result,Geometry(r,cast.Center,cast.Facing));
+                    if (Matches(r,cast))
+                    {
+                        if(r.Anchor is Anchor.NativeSelfCast or Anchor.NativeObservedTarget)
+                        {
+                            if(cast.NativeGeometry?.TryAnchor(r,cast,out var nativeCenter,out var nativeFacing)==true)
+                                Append(result,Geometry(r,nativeCenter,nativeFacing));
+                        }
+                        else Append(result,Geometry(r,cast.Center,cast.Facing));
+                    }
         if(preview is not null && previewCenter.HasValue) Append(result,Geometry(preview,previewCenter.Value,previewFacing));
         return result;
     }

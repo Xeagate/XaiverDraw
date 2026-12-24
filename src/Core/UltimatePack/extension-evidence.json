@@ -1,0 +1,2161 @@
+{
+  "sourceTag": "7.5.8.36",
+  "commit": "eeefd107636588a7d0918438088d45a226c3495d",
+  "runtimeCommit": "f46ad079556fab786333cb032669886cc33fa602",
+  "gameSchema": "exdschema@2:rev:e773c41a90aed788cf4c1c48469fa85618ef01fb",
+  "gameVersion": "a6763f1ad063eb10",
+  "rules": [
+    {
+      "territory": 733,
+      "fight": "絕巴哈姆特",
+      "phase": "P3",
+      "action": 9906,
+      "aid": "TwistingDive",
+      "label": "P3｜TwistingDive（直線）",
+      "shape": 3,
+      "anchor": 4,
+      "geometry": {
+        "radius": 15,
+        "angle": 90,
+        "width": 8,
+        "length": 63.96
+      },
+      "enum": {
+        "path": "BossMod/Modules/Stormblood/Ultimate/UCOB/UCOBEnums.cs",
+        "sha": "c85fd69eddda3f3f61e85afa9da83e78130e3329",
+        "line": 80,
+        "text": "TwistingDive = 9906, // Twintania->self, 4.0s cast, range 60+R width 8 rect"
+      },
+      "component": {
+        "path": "BossMod/Modules/Stormblood/Ultimate/UCOB/P3QuickmarchTrio.cs",
+        "sha": "6ab9232a56949a23eec19dce26c34bba26ae0202",
+        "line": 115,
+        "text": "sealed class P3TwistingDive(BossModule module) : Components.SimpleAOEs(module, (uint)AID.TwistingDive, new AOEShapeRect(63.96f, 4f));"
+      },
+      "state": {
+        "path": "BossMod/Modules/Stormblood/Ultimate/UCOB/UCOBStates.cs",
+        "sha": "9f42d3a60d7e47d8c36cc34192e23e9f39131f4a",
+        "matches": [
+          {
+            "line": 550,
+            "text": ".ActivateOnEnter<P3TwistingDive>()"
+          },
+          {
+            "line": 552,
+            "text": ".DeactivateOnExit<P3TwistingDive>()"
+          },
+          {
+            "line": 701,
+            "text": ".ActivateOnEnter<P3TwistingDive>()"
+          },
+          {
+            "line": 702,
+            "text": ".DeactivateOnExit<P3TwistingDive>()"
+          }
+        ]
+      },
+      "game": {
+        "Cast100ms": 40,
+        "CastType": 4,
+        "EffectRange": 60,
+        "Name": "Twisting Dive",
+        "XAxisModifier": 8
+      },
+      "limits": "Only observed exact native live cast; no markers, tether, future events, repeats, movement, knockback or ground effects.",
+      "additional": {
+        "path": "BossMod/Modules/Stormblood/Ultimate/UCOB/P3GrandOctet.cs",
+        "sha": "02e5eafaa09bef8a951fd229c65ef6bf35ded0a4",
+        "lines": [
+          314
+        ]
+      }
+    },
+    {
+      "territory": 733,
+      "fight": "絕巴哈姆特",
+      "phase": "P3",
+      "action": 9953,
+      "aid": "MegaflareDive",
+      "label": "P3｜MegaflareDive（直線）",
+      "shape": 3,
+      "anchor": 4,
+      "geometry": {
+        "radius": 15,
+        "angle": 90,
+        "width": 12,
+        "length": 64.2
+      },
+      "enum": {
+        "path": "BossMod/Modules/Stormblood/Ultimate/UCOB/UCOBEnums.cs",
+        "sha": "c85fd69eddda3f3f61e85afa9da83e78130e3329",
+        "line": 82,
+        "text": "MegaflareDive = 9953, // BahamutPrime->self, 4.0s cast, range 60+R width 12 rect"
+      },
+      "component": {
+        "path": "BossMod/Modules/Stormblood/Ultimate/UCOB/P3QuickmarchTrio.cs",
+        "sha": "6ab9232a56949a23eec19dce26c34bba26ae0202",
+        "line": 117,
+        "text": "sealed class P3MegaflareDive(BossModule module) : Components.SimpleAOEs(module, (uint)AID.MegaflareDive, new AOEShapeRect(64.2f, 6f));"
+      },
+      "state": {
+        "path": "BossMod/Modules/Stormblood/Ultimate/UCOB/UCOBStates.cs",
+        "sha": "9f42d3a60d7e47d8c36cc34192e23e9f39131f4a",
+        "matches": [
+          {
+            "line": 546,
+            "text": "ComponentCondition<P3MegaflareDive>(id + 0x30u, 1.1f, static comp => comp.Casters.Count > 0)"
+          },
+          {
+            "line": 547,
+            "text": ".ActivateOnEnter<P3MegaflareDive>();"
+          },
+          {
+            "line": 548,
+            "text": "ComponentCondition<P3MegaflareDive>(id + 0x31u, 4, static comp => comp.NumCasts > 0, \"Dives\")"
+          },
+          {
+            "line": 554,
+            "text": ".DeactivateOnExit<P3MegaflareDive>();"
+          },
+          {
+            "line": 601,
+            "text": "ComponentCondition<P3MegaflareDive>(id + 0x30u, 1.2f, static comp => comp.Casters.Count > 0, \"Dive bait\")"
+          },
+          {
+            "line": 602,
+            "text": ".ActivateOnEnter<P3MegaflareDive>()"
+          },
+          {
+            "line": 607,
+            "text": "ComponentCondition<P3MegaflareDive>(id + 0x50u, 1.0f, static comp => comp.NumCasts > 0, \"Dive\")"
+          },
+          {
+            "line": 608,
+            "text": ".DeactivateOnExit<P3MegaflareDive>();"
+          },
+          {
+            "line": 696,
+            "text": "ComponentCondition<P3MegaflareDive>(id + 0x30u, 1.2f, static comp => comp.Casters.Count > 0)"
+          },
+          {
+            "line": 697,
+            "text": ".ActivateOnEnter<P3MegaflareDive>()"
+          },
+          {
+            "line": 700,
+            "text": "ComponentCondition<P3MegaflareDive>(id + 0x40u, 4f, static comp => comp.NumCasts > 0, \"Dives\")"
+          },
+          {
+            "line": 703,
+            "text": ".DeactivateOnExit<P3MegaflareDive>();"
+          }
+        ]
+      },
+      "game": {
+        "Cast100ms": 40,
+        "CastType": 4,
+        "EffectRange": 60,
+        "Name": "Megaflare Dive",
+        "XAxisModifier": 12
+      },
+      "limits": "Only observed exact native live cast; no markers, tether, future events, repeats, movement, knockback or ground effects.",
+      "additional": {
+        "path": "BossMod/Modules/Stormblood/Ultimate/UCOB/P3GrandOctet.cs",
+        "sha": "02e5eafaa09bef8a951fd229c65ef6bf35ded0a4",
+        "lines": [
+          315
+        ]
+      }
+    },
+    {
+      "territory": 733,
+      "fight": "絕巴哈姆特",
+      "phase": "P5",
+      "action": 9962,
+      "aid": "AkhMorn",
+      "label": "P5｜AkhMorn（首段目標圈）",
+      "shape": 0,
+      "anchor": 5,
+      "geometry": {
+        "radius": 4,
+        "angle": 90,
+        "width": 6,
+        "length": 15
+      },
+      "enum": {
+        "path": "BossMod/Modules/Stormblood/Ultimate/UCOB/UCOBEnums.cs",
+        "sha": "c85fd69eddda3f3f61e85afa9da83e78130e3329",
+        "line": 109,
+        "text": "AkhMorn = 9962, // BahamutPrime->players, 4.0s cast, range 4 circle, tankbuster first hit"
+      },
+      "component": {
+        "path": "BossMod/Modules/Stormblood/Ultimate/UCOB/P5AhkMorn.cs",
+        "sha": "1033e5082884dacbe786c0b4c93f6f66273715b9",
+        "line": 3,
+        "text": "sealed class P5AhkMorn(BossModule module) : Components.CastSharedTankbuster(module, (uint)AID.AkhMorn, 4f)"
+      },
+      "state": {
+        "path": "BossMod/Modules/Stormblood/Ultimate/UCOB/UCOBStates.cs",
+        "sha": "9f42d3a60d7e47d8c36cc34192e23e9f39131f4a",
+        "matches": [
+          {
+            "line": 140,
+            "text": "P5AhkMorn(id + 0x20000u, 2.2f, 3);"
+          },
+          {
+            "line": 142,
+            "text": "P5AhkMorn(id + 0x40000u, 7.1f, 4);"
+          },
+          {
+            "line": 146,
+            "text": "P5AhkMorn(id + 0x80000u, 8.2f, 5);"
+          },
+          {
+            "line": 149,
+            "text": "P5AhkMorn(id + 0xB0000u, 8.2f, 6);"
+          },
+          {
+            "line": 932,
+            "text": "private void P5AhkMorn(uint id, float delay, int count)"
+          },
+          {
+            "line": 934,
+            "text": "ActorCast(id, _module.BahamutPrime, AID.AkhMorn, delay, 4f, true, \"Tankbuster hit 1\")"
+          },
+          {
+            "line": 935,
+            "text": ".ActivateOnEnter<P5AhkMorn>()"
+          },
+          {
+            "line": 937,
+            "text": "ComponentCondition<P5AhkMorn>(id + 0x10u, 2.1f, static comp => comp.NumCasts >= 2)"
+          },
+          {
+            "line": 939,
+            "text": "ComponentCondition<P5AhkMorn>(id + 0x20u, 1.1f * (count - 2), comp => comp.NumCasts >= count, $\"Tankbuster hint {count}\")"
+          },
+          {
+            "line": 940,
+            "text": ".DeactivateOnExit<P5AhkMorn>()"
+          }
+        ]
+      },
+      "game": {
+        "Cast100ms": 40,
+        "CastType": 2,
+        "EffectRange": 4,
+        "Name": "Akh Morn",
+        "XAxisModifier": 0
+      },
+      "limits": "Only observed exact native live cast; no markers, tether, future events, repeats, movement, knockback or ground effects.",
+      "base": {
+        "path": "BossMod/Encounters/Components/SharedTankbuster.cs",
+        "sha": "f594fff1a5351e36ec9bd12ec43ba8b73360f9a6",
+        "lines": [
+          158,
+          172
+        ]
+      }
+    },
+    {
+      "territory": 1363,
+      "fight": "絕妖星亂舞",
+      "phase": "P2",
+      "action": 47821,
+      "aid": "WingsOfDestructionLeft",
+      "label": "P2｜WingsOfDestructionLeft（直線）",
+      "shape": 3,
+      "anchor": 4,
+      "geometry": {
+        "radius": 15,
+        "angle": 90,
+        "width": 40,
+        "length": 80
+      },
+      "enum": {
+        "path": "BossMod/Modules/Dawntrail/Ultimate/DMU/DMUEnums.cs",
+        "sha": "e4416f334ff76466391914252071129e31d056dc",
+        "line": 126,
+        "text": "WingsOfDestructionLeft = 47821, // BossP2->self, 4.0s cast, range 80 width 40 rect"
+      },
+      "component": {
+        "path": "BossMod/Modules/Dawntrail/Ultimate/DMU/Phase2.cs",
+        "sha": "9b1da3f8a4af2f24f111301d01268fd4d00d36e6",
+        "line": 1295,
+        "text": "sealed class WingsOfDestructionLeftRight(BossModule module) : Components.SimpleAOEGroups(module, [(uint)AID.WingsOfDestructionLeft, (uint)AID.WingsOfDestructionRight], new AOEShapeRect(80f, 20f));"
+      },
+      "state": {
+        "path": "BossMod/Modules/Dawntrail/Ultimate/DMU/DMUStates.cs",
+        "sha": "2f0f4e3387dc49f0f535a670a8db71501f8c78cf",
+        "matches": [
+          {
+            "line": 787,
+            "text": "ActorCastMulti(id + 0x170u, _module.BossP2, [AID.WingsOfDestructionLeft, AID.WingsOfDestructionRight], 3.1f, 4.0f, true, \"Left / Right\")"
+          },
+          {
+            "line": 788,
+            "text": ".ActivateOnEnter<WingsOfDestructionLeftRight>()"
+          },
+          {
+            "line": 789,
+            "text": ".DeactivateOnExit<WingsOfDestructionLeftRight>();"
+          }
+        ]
+      },
+      "game": {
+        "Cast100ms": 40,
+        "CastType": 12,
+        "EffectRange": 80,
+        "Name": "Wings of Destruction",
+        "XAxisModifier": 40
+      },
+      "limits": "Only observed exact native live cast; no markers, tether, future events, repeats, movement, knockback or ground effects."
+    },
+    {
+      "territory": 1363,
+      "fight": "絕妖星亂舞",
+      "phase": "P2",
+      "action": 47822,
+      "aid": "WingsOfDestructionRight",
+      "label": "P2｜WingsOfDestructionRight（直線）",
+      "shape": 3,
+      "anchor": 4,
+      "geometry": {
+        "radius": 15,
+        "angle": 90,
+        "width": 40,
+        "length": 80
+      },
+      "enum": {
+        "path": "BossMod/Modules/Dawntrail/Ultimate/DMU/DMUEnums.cs",
+        "sha": "e4416f334ff76466391914252071129e31d056dc",
+        "line": 127,
+        "text": "WingsOfDestructionRight = 47822, // BossP2->self, 4.0s cast, range 80 width 40 rect"
+      },
+      "component": {
+        "path": "BossMod/Modules/Dawntrail/Ultimate/DMU/Phase2.cs",
+        "sha": "9b1da3f8a4af2f24f111301d01268fd4d00d36e6",
+        "line": 1295,
+        "text": "sealed class WingsOfDestructionLeftRight(BossModule module) : Components.SimpleAOEGroups(module, [(uint)AID.WingsOfDestructionLeft, (uint)AID.WingsOfDestructionRight], new AOEShapeRect(80f, 20f));"
+      },
+      "state": {
+        "path": "BossMod/Modules/Dawntrail/Ultimate/DMU/DMUStates.cs",
+        "sha": "2f0f4e3387dc49f0f535a670a8db71501f8c78cf",
+        "matches": [
+          {
+            "line": 787,
+            "text": "ActorCastMulti(id + 0x170u, _module.BossP2, [AID.WingsOfDestructionLeft, AID.WingsOfDestructionRight], 3.1f, 4.0f, true, \"Left / Right\")"
+          },
+          {
+            "line": 788,
+            "text": ".ActivateOnEnter<WingsOfDestructionLeftRight>()"
+          },
+          {
+            "line": 789,
+            "text": ".DeactivateOnExit<WingsOfDestructionLeftRight>();"
+          }
+        ]
+      },
+      "game": {
+        "Cast100ms": 40,
+        "CastType": 12,
+        "EffectRange": 80,
+        "Name": "Wings of Destruction",
+        "XAxisModifier": 40
+      },
+      "limits": "Only observed exact native live cast; no markers, tether, future events, repeats, movement, knockback or ground effects."
+    },
+    {
+      "territory": 1363,
+      "fight": "絕妖星亂舞",
+      "phase": "P3",
+      "action": 47873,
+      "aid": "DamningEdict",
+      "label": "P3｜DamningEdict（直線）",
+      "shape": 3,
+      "anchor": 4,
+      "geometry": {
+        "radius": 15,
+        "angle": 90,
+        "width": 80,
+        "length": 60
+      },
+      "enum": {
+        "path": "BossMod/Modules/Dawntrail/Ultimate/DMU/DMUEnums.cs",
+        "sha": "e4416f334ff76466391914252071129e31d056dc",
+        "line": 173,
+        "text": "DamningEdict = 47873, // Chaos->self, 5.0s cast, range 60 width 80 rect - Just a simple AOE cleave from the direction the boss is looking"
+      },
+      "component": {
+        "path": "BossMod/Modules/Dawntrail/Ultimate/DMU/Phase3.cs",
+        "sha": "ca8ee1a82675d8058dd1c699e6d68b36308be5b3",
+        "line": 1480,
+        "text": "sealed class DamningEdict(BossModule module) : Components.SimpleAOEs(module, (uint)AID.DamningEdict, new AOEShapeRect(60.0f, 40.0f));"
+      },
+      "state": {
+        "path": "BossMod/Modules/Dawntrail/Ultimate/DMU/DMUStates.cs",
+        "sha": "2f0f4e3387dc49f0f535a670a8db71501f8c78cf",
+        "matches": [
+          {
+            "line": 592,
+            "text": ".ActivateOnEnter<DamningEdict>();"
+          },
+          {
+            "line": 594,
+            "text": "ComponentCondition<DamningEdict>(id + 0x310u, 5.0f, static comp => comp.NumCasts > 0, \"Frontal\")"
+          },
+          {
+            "line": 595,
+            "text": ".DeactivateOnExit<DamningEdict>()"
+          },
+          {
+            "line": 606,
+            "text": ".ActivateOnEnter<DamningEdict>();"
+          },
+          {
+            "line": 608,
+            "text": "ComponentCondition<DamningEdict>(id + 0x370u, 4.9f, static comp => comp.NumCasts > 0, \"Frontal\")"
+          },
+          {
+            "line": 609,
+            "text": ".DeactivateOnExit<DamningEdict>()"
+          }
+        ]
+      },
+      "game": {
+        "Cast100ms": 50,
+        "CastType": 12,
+        "EffectRange": 60,
+        "Name": "_rsv_47873_-1_1_0_0_SE2DC5B04_EE2DC5B04",
+        "XAxisModifier": 80
+      },
+      "limits": "Only observed exact native live cast; no markers, tether, future events, repeats, movement, knockback or ground effects."
+    },
+    {
+      "territory": 1363,
+      "fight": "絕妖星亂舞",
+      "phase": "P3",
+      "action": 47854,
+      "aid": "LookUponMeAndDespairAOE",
+      "label": "P3｜LookUponMeAndDespairAOE（直線）",
+      "shape": 3,
+      "anchor": 4,
+      "geometry": {
+        "radius": 15,
+        "angle": 90,
+        "width": 16,
+        "length": 100
+      },
+      "enum": {
+        "path": "BossMod/Modules/Dawntrail/Ultimate/DMU/DMUEnums.cs",
+        "sha": "e4416f334ff76466391914252071129e31d056dc",
+        "line": 177,
+        "text": "LookUponMeAndDespairAOE = 47854, // Helper->self, 5.0s cast, range 100 width 16 rect - AOE on middle which simply just need to be dodged"
+      },
+      "component": {
+        "path": "BossMod/Modules/Dawntrail/Ultimate/DMU/Phase3.cs",
+        "sha": "ca8ee1a82675d8058dd1c699e6d68b36308be5b3",
+        "line": 1482,
+        "text": "sealed class LookUponMeAndDespairAOE(BossModule module) : Components.SimpleAOEs(module, (uint)AID.LookUponMeAndDespairAOE, new AOEShapeRect(100.0f, 8.0f));"
+      },
+      "state": {
+        "path": "BossMod/Modules/Dawntrail/Ultimate/DMU/DMUStates.cs",
+        "sha": "2f0f4e3387dc49f0f535a670a8db71501f8c78cf",
+        "matches": [
+          {
+            "line": 610,
+            "text": ".ActivateOnEnter<LookUponMeAndDespairAOE>();"
+          },
+          {
+            "line": 612,
+            "text": "ComponentCondition<LookUponMeAndDespairAOE>(id + 0x380u, 1.4f, static comp => comp.NumCasts > 0, \"Middle line AOE\")"
+          },
+          {
+            "line": 613,
+            "text": ".DeactivateOnExit<LookUponMeAndDespairAOE>()"
+          },
+          {
+            "line": 640,
+            "text": ".ActivateOnEnter<LookUponMeAndDespairAOE>();"
+          },
+          {
+            "line": 642,
+            "text": ".DeactivateOnExit<LookUponMeAndDespairAOE>()"
+          }
+        ]
+      },
+      "game": {
+        "Cast100ms": 50,
+        "CastType": 12,
+        "EffectRange": 100,
+        "Name": "_rsv_47854_-1_1_0_0_SE2DC5B04_EE2DC5B04",
+        "XAxisModifier": 16
+      },
+      "limits": "Only observed exact native live cast; no markers, tether, future events, repeats, movement, knockback or ground effects."
+    },
+    {
+      "territory": 1238,
+      "fight": "絕伊甸",
+      "phase": "P1",
+      "action": 40161,
+      "aid": "TurnOfHeavensBurntStrikeFire",
+      "label": "P1｜TurnOfHeavensBurntStrikeFire（直線）",
+      "shape": 3,
+      "anchor": 4,
+      "geometry": {
+        "radius": 15,
+        "angle": 90,
+        "width": 10,
+        "length": 80
+      },
+      "enum": {
+        "path": "BossMod/Modules/Dawntrail/Ultimate/FRU/FRUEnums.cs",
+        "sha": "440840e536c64be3bfa42186340088a8e1be2417",
+        "line": 74,
+        "text": "TurnOfHeavensBurntStrikeFire = 40161, // FatebreakersImage->self, 8.0s cast, range 80 width 10 rect, followed by knockback"
+      },
+      "component": {
+        "path": "BossMod/Modules/Dawntrail/Ultimate/FRU/P1BoundOfFaith.cs",
+        "sha": "b29b891922ea1a6c137f40b678e6d4a29016814f",
+        "line": 4,
+        "text": "sealed class P1TurnOfHeavensBurntStrikeFire(BossModule module) : BurntStrike(module, (uint)AID.TurnOfHeavensBurntStrikeFire);"
+      },
+      "state": {
+        "path": "BossMod/Modules/Dawntrail/Ultimate/FRU/FRUStates.cs",
+        "sha": "d16a5349e22bb14c8aa7f9398f322bae4a34936b",
+        "matches": [
+          {
+            "line": 160,
+            "text": ".ActivateOnEnter<P1TurnOfHeavensBurntStrikeFire>()"
+          },
+          {
+            "line": 165,
+            "text": "ComponentCondition<P1TurnOfHeavensBurntStrikeFire>(id + 0x12u, 3.9f, static comp => comp.NumCasts > 0, \"Line 3\")"
+          },
+          {
+            "line": 166,
+            "text": ".DeactivateOnExit<P1TurnOfHeavensBurntStrikeFire>();"
+          }
+        ]
+      },
+      "game": {
+        "Cast100ms": 80,
+        "CastType": 12,
+        "EffectRange": 80,
+        "Name": "Burnt Strike",
+        "XAxisModifier": 10
+      },
+      "limits": "Only observed exact native live cast; no markers, tether, future events, repeats, movement, knockback or ground effects.",
+      "base": {
+        "path": "BossMod/Modules/Dawntrail/Ultimate/FRU/P1BoundOfFaith.cs",
+        "sha": "b29b891922ea1a6c137f40b678e6d4a29016814f",
+        "line": 3
+      }
+    },
+    {
+      "territory": 1238,
+      "fight": "絕伊甸",
+      "phase": "P1",
+      "action": 40163,
+      "aid": "TurnOfHeavensBurntStrikeLightning",
+      "label": "P1｜TurnOfHeavensBurntStrikeLightning（直線）",
+      "shape": 3,
+      "anchor": 4,
+      "geometry": {
+        "radius": 15,
+        "angle": 90,
+        "width": 10,
+        "length": 80
+      },
+      "enum": {
+        "path": "BossMod/Modules/Dawntrail/Ultimate/FRU/FRUEnums.cs",
+        "sha": "440840e536c64be3bfa42186340088a8e1be2417",
+        "line": 76,
+        "text": "TurnOfHeavensBurntStrikeLightning = 40163, // FatebreakersImage->self, 8.0s cast, range 80 width 10 rect, followed by wide aoe"
+      },
+      "component": {
+        "path": "BossMod/Modules/Dawntrail/Ultimate/FRU/P1BoundOfFaith.cs",
+        "sha": "b29b891922ea1a6c137f40b678e6d4a29016814f",
+        "line": 5,
+        "text": "sealed class P1TurnOfHeavensBurntStrikeLightning(BossModule module) : BurntStrike(module, (uint)AID.TurnOfHeavensBurntStrikeLightning);"
+      },
+      "state": {
+        "path": "BossMod/Modules/Dawntrail/Ultimate/FRU/FRUStates.cs",
+        "sha": "d16a5349e22bb14c8aa7f9398f322bae4a34936b",
+        "matches": [
+          {
+            "line": 151,
+            "text": "ComponentCondition<P1TurnOfHeavensBurntStrikeLightning>(id, delay, static comp => comp.NumCasts > 0, \"Line 1\")"
+          },
+          {
+            "line": 153,
+            "text": ".ActivateOnEnter<P1TurnOfHeavensBurntStrikeLightning>()"
+          },
+          {
+            "line": 156,
+            "text": ".DeactivateOnExit<P1TurnOfHeavensBurntStrikeLightning>();"
+          }
+        ]
+      },
+      "game": {
+        "Cast100ms": 80,
+        "CastType": 12,
+        "EffectRange": 80,
+        "Name": "Burnt Strike",
+        "XAxisModifier": 10
+      },
+      "limits": "Only observed exact native live cast; no markers, tether, future events, repeats, movement, knockback or ground effects.",
+      "base": {
+        "path": "BossMod/Modules/Dawntrail/Ultimate/FRU/P1BoundOfFaith.cs",
+        "sha": "b29b891922ea1a6c137f40b678e6d4a29016814f",
+        "line": 3
+      }
+    },
+    {
+      "territory": 1238,
+      "fight": "絕伊甸",
+      "phase": "P1",
+      "action": 40164,
+      "aid": "TurnOfHeavensBurnout",
+      "label": "P1｜TurnOfHeavensBurnout（直線）",
+      "shape": 3,
+      "anchor": 4,
+      "geometry": {
+        "radius": 15,
+        "angle": 90,
+        "width": 20,
+        "length": 80
+      },
+      "enum": {
+        "path": "BossMod/Modules/Dawntrail/Ultimate/FRU/FRUEnums.cs",
+        "sha": "440840e536c64be3bfa42186340088a8e1be2417",
+        "line": 77,
+        "text": "TurnOfHeavensBurnout = 40164, // Helper->self, 9.7s cast, range 80 width 20 rect"
+      },
+      "component": {
+        "path": "BossMod/Modules/Dawntrail/Ultimate/FRU/P1BoundOfFaith.cs",
+        "sha": "b29b891922ea1a6c137f40b678e6d4a29016814f",
+        "line": 8,
+        "text": "sealed class P1TurnOfHeavensBurnout(BossModule module) : BurntOut(module, (uint)AID.TurnOfHeavensBurnout);"
+      },
+      "state": {
+        "path": "BossMod/Modules/Dawntrail/Ultimate/FRU/FRUStates.cs",
+        "sha": "d16a5349e22bb14c8aa7f9398f322bae4a34936b",
+        "matches": [
+          {
+            "line": 154,
+            "text": ".ActivateOnEnter<P1TurnOfHeavensBurnout>()"
+          },
+          {
+            "line": 157,
+            "text": "ComponentCondition<P1TurnOfHeavensBurnout>(id + 0x10u, 1.7f, static comp => comp.NumCasts > 0, \"Line 2\")"
+          },
+          {
+            "line": 158,
+            "text": ".DeactivateOnExit<P1TurnOfHeavensBurnout>();"
+          }
+        ]
+      },
+      "game": {
+        "Cast100ms": 97,
+        "CastType": 12,
+        "EffectRange": 80,
+        "Name": "Burnout",
+        "XAxisModifier": 20
+      },
+      "limits": "Only observed exact native live cast; no markers, tether, future events, repeats, movement, knockback or ground effects.",
+      "base": {
+        "path": "BossMod/Modules/Dawntrail/Ultimate/FRU/P1BoundOfFaith.cs",
+        "sha": "b29b891922ea1a6c137f40b678e6d4a29016814f",
+        "line": 7
+      }
+    },
+    {
+      "territory": 1238,
+      "fight": "絕伊甸",
+      "phase": "P1",
+      "action": 40129,
+      "aid": "ExplosionBurntStrikeFire",
+      "label": "P1｜ExplosionBurntStrikeFire（直線）",
+      "shape": 3,
+      "anchor": 4,
+      "geometry": {
+        "radius": 15,
+        "angle": 90,
+        "width": 10,
+        "length": 80
+      },
+      "enum": {
+        "path": "BossMod/Modules/Dawntrail/Ultimate/FRU/FRUEnums.cs",
+        "sha": "440840e536c64be3bfa42186340088a8e1be2417",
+        "line": 95,
+        "text": "ExplosionBurntStrikeFire = 40129, // BossP1->self, 6.5s cast, range 80 width 10 rect, followed by knockback"
+      },
+      "component": {
+        "path": "BossMod/Modules/Dawntrail/Ultimate/FRU/P1Explosion.cs",
+        "sha": "2399d3ed13deabd323eacb9ff87a75be5243485c",
+        "line": 3,
+        "text": "sealed class P1ExplosionBurntStrikeFire(BossModule module) : BurntStrike(module, (uint)AID.ExplosionBurntStrikeFire);"
+      },
+      "state": {
+        "path": "BossMod/Modules/Dawntrail/Ultimate/FRU/FRUStates.cs",
+        "sha": "d16a5349e22bb14c8aa7f9398f322bae4a34936b",
+        "matches": [
+          {
+            "line": 212,
+            "text": "Condition(id + 0x101u, 6.5f, () => Module.FindComponent<P1ExplosionBurntStrikeFire>()?.NumCasts > 0 || Module.FindComponent<P1ExplosionBurntStrikeLightning>()?.NumCasts > 0, \"Narrow line\")"
+          },
+          {
+            "line": 213,
+            "text": ".ActivateOnEnter<P1ExplosionBurntStrikeFire>()"
+          },
+          {
+            "line": 218,
+            "text": ".DeactivateOnExit<P1ExplosionBurntStrikeFire>()"
+          }
+        ]
+      },
+      "game": {
+        "Cast100ms": 65,
+        "CastType": 12,
+        "EffectRange": 80,
+        "Name": "Burnt Strike",
+        "XAxisModifier": 10
+      },
+      "limits": "Only observed exact native live cast; no markers, tether, future events, repeats, movement, knockback or ground effects.",
+      "base": {
+        "path": "BossMod/Modules/Dawntrail/Ultimate/FRU/P1BoundOfFaith.cs",
+        "sha": "b29b891922ea1a6c137f40b678e6d4a29016814f",
+        "line": 3
+      }
+    },
+    {
+      "territory": 1238,
+      "fight": "絕伊甸",
+      "phase": "P1",
+      "action": 40133,
+      "aid": "ExplosionBurntStrikeLightning",
+      "label": "P1｜ExplosionBurntStrikeLightning（直線）",
+      "shape": 3,
+      "anchor": 4,
+      "geometry": {
+        "radius": 15,
+        "angle": 90,
+        "width": 10,
+        "length": 80
+      },
+      "enum": {
+        "path": "BossMod/Modules/Dawntrail/Ultimate/FRU/FRUEnums.cs",
+        "sha": "440840e536c64be3bfa42186340088a8e1be2417",
+        "line": 97,
+        "text": "ExplosionBurntStrikeLightning = 40133, // BossP1->self, 6.5s cast, range 80 width 10 rect, followed by wide aoe"
+      },
+      "component": {
+        "path": "BossMod/Modules/Dawntrail/Ultimate/FRU/P1Explosion.cs",
+        "sha": "2399d3ed13deabd323eacb9ff87a75be5243485c",
+        "line": 4,
+        "text": "sealed class P1ExplosionBurntStrikeLightning(BossModule module) : BurntStrike(module, (uint)AID.ExplosionBurntStrikeLightning);"
+      },
+      "state": {
+        "path": "BossMod/Modules/Dawntrail/Ultimate/FRU/FRUStates.cs",
+        "sha": "d16a5349e22bb14c8aa7f9398f322bae4a34936b",
+        "matches": [
+          {
+            "line": 212,
+            "text": "Condition(id + 0x101u, 6.5f, () => Module.FindComponent<P1ExplosionBurntStrikeFire>()?.NumCasts > 0 || Module.FindComponent<P1ExplosionBurntStrikeLightning>()?.NumCasts > 0, \"Narrow line\")"
+          },
+          {
+            "line": 214,
+            "text": ".ActivateOnEnter<P1ExplosionBurntStrikeLightning>()"
+          },
+          {
+            "line": 219,
+            "text": ".DeactivateOnExit<P1ExplosionBurntStrikeLightning>();"
+          }
+        ]
+      },
+      "game": {
+        "Cast100ms": 65,
+        "CastType": 12,
+        "EffectRange": 80,
+        "Name": "Burnt Strike",
+        "XAxisModifier": 10
+      },
+      "limits": "Only observed exact native live cast; no markers, tether, future events, repeats, movement, knockback or ground effects.",
+      "base": {
+        "path": "BossMod/Modules/Dawntrail/Ultimate/FRU/P1BoundOfFaith.cs",
+        "sha": "b29b891922ea1a6c137f40b678e6d4a29016814f",
+        "line": 3
+      }
+    },
+    {
+      "territory": 1238,
+      "fight": "絕伊甸",
+      "phase": "P1",
+      "action": 40134,
+      "aid": "ExplosionBurnout",
+      "label": "P1｜ExplosionBurnout（直線）",
+      "shape": 3,
+      "anchor": 4,
+      "geometry": {
+        "radius": 15,
+        "angle": 90,
+        "width": 20,
+        "length": 80
+      },
+      "enum": {
+        "path": "BossMod/Modules/Dawntrail/Ultimate/FRU/FRUEnums.cs",
+        "sha": "440840e536c64be3bfa42186340088a8e1be2417",
+        "line": 98,
+        "text": "ExplosionBurnout = 40134, // Helper->self, 8.2s cast, range 80 width 20 rect"
+      },
+      "component": {
+        "path": "BossMod/Modules/Dawntrail/Ultimate/FRU/P1Explosion.cs",
+        "sha": "2399d3ed13deabd323eacb9ff87a75be5243485c",
+        "line": 5,
+        "text": "sealed class P1ExplosionBurnout(BossModule module) : BurntOut(module, (uint)AID.ExplosionBurnout);"
+      },
+      "state": {
+        "path": "BossMod/Modules/Dawntrail/Ultimate/FRU/FRUStates.cs",
+        "sha": "d16a5349e22bb14c8aa7f9398f322bae4a34936b",
+        "matches": [
+          {
+            "line": 215,
+            "text": ".ActivateOnEnter<P1ExplosionBurnout>()"
+          },
+          {
+            "line": 217,
+            "text": ".ExecOnEnter<P1ExplosionBurnout>(static comp => comp.Risky = false) // fine to greed"
+          },
+          {
+            "line": 220,
+            "text": "Condition(id + 0x102u, 2f, () => Module.FindComponent<P1ExplosionBurnout>()?.NumCasts > 0 || Module.FindComponent<P1Blastburn>()?.NumCasts > 0, \"Line/Knockback\", checkDelay: 2f) // note: kb and wide line have slightly different cast time..."
+          },
+          {
+            "line": 221,
+            "text": ".ExecOnEnter<P1ExplosionBurnout>(static comp => comp.Risky = true)"
+          },
+          {
+            "line": 222,
+            "text": ".DeactivateOnExit<P1ExplosionBurnout>()"
+          }
+        ]
+      },
+      "game": {
+        "Cast100ms": 82,
+        "CastType": 12,
+        "EffectRange": 80,
+        "Name": "Burnout",
+        "XAxisModifier": 20
+      },
+      "limits": "Only observed exact native live cast; no markers, tether, future events, repeats, movement, knockback or ground effects.",
+      "base": {
+        "path": "BossMod/Modules/Dawntrail/Ultimate/FRU/P1BoundOfFaith.cs",
+        "sha": "b29b891922ea1a6c137f40b678e6d4a29016814f",
+        "line": 7
+      }
+    },
+    {
+      "territory": 1238,
+      "fight": "絕伊甸",
+      "phase": "P4",
+      "action": 40227,
+      "aid": "HallowedWingsL",
+      "label": "P4｜HallowedWingsL（直線）",
+      "shape": 3,
+      "anchor": 4,
+      "geometry": {
+        "radius": 15,
+        "angle": 90,
+        "width": 40,
+        "length": 80
+      },
+      "enum": {
+        "path": "BossMod/Modules/Dawntrail/Ultimate/FRU/FRUEnums.cs",
+        "sha": "440840e536c64be3bfa42186340088a8e1be2417",
+        "line": 224,
+        "text": "HallowedWingsL = 40227, // UsurperOfFrostP4->self, 5.0s cast, range 80 width 40 rect, side cleave"
+      },
+      "component": {
+        "path": "BossMod/Modules/Dawntrail/Ultimate/FRU/FRU.cs",
+        "sha": "488308af10cf536fdb2d52abde9b6c3ce39661fe",
+        "line": 14,
+        "text": "sealed class P4HallowedWings(BossModule module) : Components.SimpleAOEGroups(module, [(uint)AID.HallowedWingsL, (uint)AID.HallowedWingsR], new AOEShapeRect(80f, 20f));"
+      },
+      "state": {
+        "path": "BossMod/Modules/Dawntrail/Ultimate/FRU/FRUStates.cs",
+        "sha": "d16a5349e22bb14c8aa7f9398f322bae4a34936b",
+        "matches": [
+          {
+            "line": 577,
+            "text": "ActorCastStartMulti(id + 0x23u, _module.BossP4Usurper, [AID.HallowedWingsL, AID.HallowedWingsR], 0.1f, true);"
+          },
+          {
+            "line": 581,
+            "text": ".ActivateOnEnter<P4HallowedWings>()"
+          },
+          {
+            "line": 587,
+            "text": ".DeactivateOnExit<P4HallowedWings>();"
+          }
+        ]
+      },
+      "game": {
+        "Cast100ms": 50,
+        "CastType": 12,
+        "EffectRange": 80,
+        "Name": "Hallowed Wings",
+        "XAxisModifier": 40
+      },
+      "limits": "Only observed exact native live cast; no markers, tether, future events, repeats, movement, knockback or ground effects."
+    },
+    {
+      "territory": 1238,
+      "fight": "絕伊甸",
+      "phase": "P4",
+      "action": 40228,
+      "aid": "HallowedWingsR",
+      "label": "P4｜HallowedWingsR（直線）",
+      "shape": 3,
+      "anchor": 4,
+      "geometry": {
+        "radius": 15,
+        "angle": 90,
+        "width": 40,
+        "length": 80
+      },
+      "enum": {
+        "path": "BossMod/Modules/Dawntrail/Ultimate/FRU/FRUEnums.cs",
+        "sha": "440840e536c64be3bfa42186340088a8e1be2417",
+        "line": 225,
+        "text": "HallowedWingsR = 40228, // UsurperOfFrostP4->self, 5.0s cast, range 80 width 40 rect, side cleave"
+      },
+      "component": {
+        "path": "BossMod/Modules/Dawntrail/Ultimate/FRU/FRU.cs",
+        "sha": "488308af10cf536fdb2d52abde9b6c3ce39661fe",
+        "line": 14,
+        "text": "sealed class P4HallowedWings(BossModule module) : Components.SimpleAOEGroups(module, [(uint)AID.HallowedWingsL, (uint)AID.HallowedWingsR], new AOEShapeRect(80f, 20f));"
+      },
+      "state": {
+        "path": "BossMod/Modules/Dawntrail/Ultimate/FRU/FRUStates.cs",
+        "sha": "d16a5349e22bb14c8aa7f9398f322bae4a34936b",
+        "matches": [
+          {
+            "line": 577,
+            "text": "ActorCastStartMulti(id + 0x23u, _module.BossP4Usurper, [AID.HallowedWingsL, AID.HallowedWingsR], 0.1f, true);"
+          },
+          {
+            "line": 581,
+            "text": ".ActivateOnEnter<P4HallowedWings>()"
+          },
+          {
+            "line": 587,
+            "text": ".DeactivateOnExit<P4HallowedWings>();"
+          }
+        ]
+      },
+      "game": {
+        "Cast100ms": 50,
+        "CastType": 12,
+        "EffectRange": 80,
+        "Name": "Hallowed Wings",
+        "XAxisModifier": 40
+      },
+      "limits": "Only observed exact native live cast; no markers, tether, future events, repeats, movement, knockback or ground effects."
+    },
+    {
+      "territory": 1122,
+      "fight": "絕歐米茄",
+      "phase": "P2",
+      "action": 31539,
+      "aid": "OptimizedSagittariusArrow",
+      "label": "P2｜OptimizedSagittariusArrow（直線）",
+      "shape": 3,
+      "anchor": 4,
+      "geometry": {
+        "radius": 15,
+        "angle": 90,
+        "width": 10,
+        "length": 100
+      },
+      "enum": {
+        "path": "BossMod/Modules/Endwalker/Ultimate/TOP/TOPEnums.cs",
+        "sha": "83ab74b29044bed52ee8348d206f846bbf11791b",
+        "line": 93,
+        "text": "OptimizedSagittariusArrow = 31539, // OmegaMHelper->self, 8.0s cast, range 100 width 10 rect"
+      },
+      "component": {
+        "path": "BossMod/Modules/Endwalker/Ultimate/TOP/P2LimitlessSynergy.cs",
+        "sha": "9ff48c055e9d06b9d60c0d13bc315e032a91bac5",
+        "line": 3,
+        "text": "sealed class P2OptimizedSagittariusArrow(BossModule module) : Components.SimpleAOEs(module, (uint)AID.OptimizedSagittariusArrow, new AOEShapeRect(100f, 5f));"
+      },
+      "state": {
+        "path": "BossMod/Modules/Endwalker/Ultimate/TOP/TOPStates.cs",
+        "sha": "1bedb7cdba8f228d69edb7496c188df6ffb4b9a4",
+        "matches": [
+          {
+            "line": 204,
+            "text": ".ActivateOnEnter<P2OptimizedSagittariusArrow>()"
+          },
+          {
+            "line": 208,
+            "text": ".DeactivateOnExit<P2OptimizedSagittariusArrow>() // resolves right before tethers"
+          }
+        ]
+      },
+      "game": {
+        "Cast100ms": 80,
+        "CastType": 12,
+        "EffectRange": 100,
+        "Name": "Optimized Sagittarius Arrow",
+        "XAxisModifier": 10
+      },
+      "limits": "Only observed exact native live cast; no markers, tether, future events, repeats, movement, knockback or ground effects."
+    },
+    {
+      "territory": 1122,
+      "fight": "絕歐米茄",
+      "phase": "P4",
+      "action": 31616,
+      "aid": "P4WaveCannonProteanAOE",
+      "label": "P4｜P4WaveCannonProteanAOE（直線）",
+      "shape": 3,
+      "anchor": 4,
+      "geometry": {
+        "radius": 15,
+        "angle": 90,
+        "width": 6,
+        "length": 100
+      },
+      "enum": {
+        "path": "BossMod/Modules/Endwalker/Ultimate/TOP/TOPEnums.cs",
+        "sha": "83ab74b29044bed52ee8348d206f846bbf11791b",
+        "line": 153,
+        "text": "P4WaveCannonProteanAOE = 31616, // Helper->self, 5.3s cast, range 100 width 6 rect, second baited protean"
+      },
+      "component": {
+        "path": "BossMod/Modules/Endwalker/Ultimate/TOP/P4WaveCannon.cs",
+        "sha": "ebd9483a0a6a75e87206ed1ab71d065bbd331328",
+        "line": 42,
+        "text": "sealed class P4WaveCannonProteanAOE(BossModule module) : Components.SimpleAOEs(module, (uint)AID.P4WaveCannonProteanAOE, new AOEShapeRect(100f, 3f));"
+      },
+      "state": {
+        "path": "BossMod/Modules/Endwalker/Ultimate/TOP/TOPStates.cs",
+        "sha": "1bedb7cdba8f228d69edb7496c188df6ffb4b9a4",
+        "matches": [
+          {
+            "line": 303,
+            "text": "ComponentCondition<P4WaveCannonProteanAOE>(id + 0x30u, 4.7f, static comp => comp.NumCasts > 0)"
+          },
+          {
+            "line": 305,
+            "text": ".ActivateOnEnter<P4WaveCannonProteanAOE>()"
+          },
+          {
+            "line": 307,
+            "text": ".DeactivateOnExit<P4WaveCannonProteanAOE>();"
+          },
+          {
+            "line": 315,
+            "text": ".ActivateOnEnter<P4WaveCannonProteanAOE>()"
+          },
+          {
+            "line": 318,
+            "text": "ComponentCondition<P4WaveCannonProteanAOE>(id + 0x55u, 1.3f, static comp => comp.NumCasts > 0)"
+          },
+          {
+            "line": 319,
+            "text": ".DeactivateOnExit<P4WaveCannonProteanAOE>();"
+          },
+          {
+            "line": 326,
+            "text": ".ActivateOnEnter<P4WaveCannonProteanAOE>()"
+          },
+          {
+            "line": 328,
+            "text": "ComponentCondition<P4WaveCannonProteanAOE>(id + 0x62u, 0.3f, static comp => comp.NumCasts > 0)"
+          },
+          {
+            "line": 329,
+            "text": ".DeactivateOnExit<P4WaveCannonProteanAOE>();"
+          }
+        ]
+      },
+      "game": {
+        "Cast100ms": 53,
+        "CastType": 12,
+        "EffectRange": 100,
+        "Name": "Wave Cannon",
+        "XAxisModifier": 6
+      },
+      "limits": "Only observed exact native live cast; no markers, tether, future events, repeats, movement, knockback or ground effects."
+    },
+    {
+      "territory": 968,
+      "fight": "絕龍詩",
+      "phase": "P3",
+      "action": 26380,
+      "aid": "DrachenlanceAOE",
+      "label": "P3｜DrachenlanceAOE（扇形）",
+      "shape": 2,
+      "anchor": 4,
+      "geometry": {
+        "radius": 13,
+        "angle": 90,
+        "width": 6,
+        "length": 15
+      },
+      "enum": {
+        "path": "BossMod/Modules/Endwalker/Ultimate/DSW2/DSW2Enums.cs",
+        "sha": "4a996ee72dba9e798c7b64aa22bc48b5caf2ac43",
+        "line": 163,
+        "text": "DrachenlanceAOE = 26380, // Helper->self, 3.5s cast, range 13 90-degree cone"
+      },
+      "component": {
+        "path": "BossMod/Modules/Endwalker/Ultimate/DSW2/DSW2.cs",
+        "sha": "2d6192275c65b1ff1fe7c0db10f72d3e0d6eeaf2",
+        "line": 30,
+        "text": "sealed class P3Drachenlance(BossModule module) : Components.SimpleAOEs(module, (uint)AID.DrachenlanceAOE, new AOEShapeCone(13f, 45f.Degrees()));"
+      },
+      "state": {
+        "path": "BossMod/Modules/Endwalker/Ultimate/DSW2/DSW2States.cs",
+        "sha": "fa077a6f751a4971c1ce46985b0ae51c01eae4ba",
+        "matches": [
+          {
+            "line": 54,
+            "text": "P3Drachenlance(id + 0x20000u, 2.1f);"
+          },
+          {
+            "line": 56,
+            "text": "P3Drachenlance(id + 0x40000u, 21.1f);"
+          },
+          {
+            "line": 280,
+            "text": "private void P3Drachenlance(uint id, float delay)"
+          },
+          {
+            "line": 283,
+            "text": ".ActivateOnEnter<P3Drachenlance>();"
+          },
+          {
+            "line": 284,
+            "text": "ComponentCondition<P3Drachenlance>(id + 2u, 0.7f, static comp => comp.NumCasts > 0, \"Cleave\")"
+          },
+          {
+            "line": 285,
+            "text": ".DeactivateOnExit<P3Drachenlance>();"
+          }
+        ]
+      },
+      "game": {
+        "Cast100ms": 35,
+        "CastType": 13,
+        "EffectRange": 13,
+        "Name": "Drachenlance",
+        "XAxisModifier": 0
+      },
+      "limits": "Only observed exact native live cast; no markers, tether, future events, repeats, movement, knockback or ground effects."
+    },
+    {
+      "territory": 968,
+      "fight": "絕龍詩",
+      "phase": "P3",
+      "action": 26378,
+      "aid": "Geirskogul",
+      "label": "P3｜Geirskogul（直線）",
+      "shape": 3,
+      "anchor": 4,
+      "geometry": {
+        "radius": 15,
+        "angle": 90,
+        "width": 8,
+        "length": 62
+      },
+      "enum": {
+        "path": "BossMod/Modules/Endwalker/Ultimate/DSW2/DSW2Enums.cs",
+        "sha": "4a996ee72dba9e798c7b64aa22bc48b5caf2ac43",
+        "line": 160,
+        "text": "Geirskogul = 26378, // NidhoggDrake->self, 4.5s cast, range 62 width 8 baited rect aoe"
+      },
+      "component": {
+        "path": "BossMod/Modules/Endwalker/Ultimate/DSW2/P3DiveFromGrace.cs",
+        "sha": "bf97d3ba54850bad20675d2b3ee20081d054e571",
+        "line": 3,
+        "text": "sealed class P3Geirskogul(BossModule module) : Components.SimpleAOEs(module, (uint)AID.Geirskogul, new AOEShapeRect(62f, 4f))"
+      },
+      "state": {
+        "path": "BossMod/Modules/Endwalker/Ultimate/DSW2/DSW2States.cs",
+        "sha": "fa077a6f751a4971c1ce46985b0ae51c01eae4ba",
+        "matches": [
+          {
+            "line": 254,
+            "text": ".ActivateOnEnter<P3Geirskogul>();"
+          },
+          {
+            "line": 263,
+            "text": "ComponentCondition<P3Geirskogul>(id + 0x40u, 2.5f, static comp => comp.Casters.Count > 0);"
+          },
+          {
+            "line": 267,
+            "text": "ComponentCondition<P3Geirskogul>(id + 0x70u, 2.6f, static comp => comp.Casters.Count > 0);"
+          },
+          {
+            "line": 274,
+            "text": "ComponentCondition<P3Geirskogul>(id + 0xB0u, 2.0f, static comp => comp.Casters.Count > 0);"
+          },
+          {
+            "line": 275,
+            "text": "ComponentCondition<P3Geirskogul>(id + 0xC0u, 4.5f, static comp => comp.Casters.Count == 0, \"Dive resolve\")"
+          },
+          {
+            "line": 277,
+            "text": ".DeactivateOnExit<P3Geirskogul>();"
+          },
+          {
+            "line": 296,
+            "text": ".ActivateOnEnter<P3Geirskogul>()"
+          },
+          {
+            "line": 298,
+            "text": ".DeactivateOnExit<P3Geirskogul>()"
+          }
+        ]
+      },
+      "game": {
+        "Cast100ms": 45,
+        "CastType": 12,
+        "EffectRange": 62,
+        "Name": "Geirskogul",
+        "XAxisModifier": 8
+      },
+      "limits": "Only observed exact native live cast; no markers, tether, future events, repeats, movement, knockback or ground effects."
+    },
+    {
+      "territory": 968,
+      "fight": "絕龍詩",
+      "phase": "P5",
+      "action": 27531,
+      "aid": "TwistingDive",
+      "label": "P5｜TwistingDive（直線）",
+      "shape": 3,
+      "anchor": 4,
+      "geometry": {
+        "radius": 15,
+        "angle": 90,
+        "width": 10,
+        "length": 60
+      },
+      "enum": {
+        "path": "BossMod/Modules/Endwalker/Ultimate/DSW2/DSW2Enums.cs",
+        "sha": "4a996ee72dba9e798c7b64aa22bc48b5caf2ac43",
+        "line": 211,
+        "text": "TwistingDive = 27531, // Vedrfolnir->self, 6.0s cast, range 60 width 10 rect"
+      },
+      "component": {
+        "path": "BossMod/Modules/Endwalker/Ultimate/DSW2/DSW2.cs",
+        "sha": "2d6192275c65b1ff1fe7c0db10f72d3e0d6eeaf2",
+        "line": 37,
+        "text": "sealed class P5TwistingDive(BossModule module) : Components.SimpleAOEs(module, (uint)AID.TwistingDive, new AOEShapeRect(60f, 5f));"
+      },
+      "state": {
+        "path": "BossMod/Modules/Endwalker/Ultimate/DSW2/DSW2States.cs",
+        "sha": "fa077a6f751a4971c1ce46985b0ae51c01eae4ba",
+        "matches": [
+          {
+            "line": 407,
+            "text": ".ActivateOnEnter<P5TwistingDive>() // cast starts right after skyward leap icon / tethers"
+          },
+          {
+            "line": 413,
+            "text": ".DeactivateOnExit<P5TwistingDive>() // note: this happens ~0.1s before"
+          },
+          {
+            "line": 457,
+            "text": ".ActivateOnEnter<P5TwistingDive>() // TODO: consider activating earlier, when PATE's happen"
+          },
+          {
+            "line": 462,
+            "text": "ComponentCondition<P5TwistingDive>(id + 0x150u, 0.3f, static comp => comp.NumCasts > 0, \"Charges\")"
+          },
+          {
+            "line": 463,
+            "text": ".DeactivateOnExit<P5TwistingDive>()"
+          }
+        ]
+      },
+      "game": {
+        "Cast100ms": 60,
+        "CastType": 12,
+        "EffectRange": 60,
+        "Name": "Twisting Dive",
+        "XAxisModifier": 10
+      },
+      "limits": "Only observed exact native live cast; no markers, tether, future events, repeats, movement, knockback or ground effects."
+    },
+    {
+      "territory": 968,
+      "fight": "絕龍詩",
+      "phase": "P5",
+      "action": 27533,
+      "aid": "Cauterize1",
+      "label": "P5｜Cauterize1（直線）",
+      "shape": 3,
+      "anchor": 4,
+      "geometry": {
+        "radius": 15,
+        "angle": 90,
+        "width": 20,
+        "length": 48
+      },
+      "enum": {
+        "path": "BossMod/Modules/Endwalker/Ultimate/DSW2/DSW2Enums.cs",
+        "sha": "4a996ee72dba9e798c7b64aa22bc48b5caf2ac43",
+        "line": 213,
+        "text": "Cauterize1 = 27533, // Darkscale->self, 6.0s cast, range 48 width 20 rect"
+      },
+      "component": {
+        "path": "BossMod/Modules/Endwalker/Ultimate/DSW2/DSW2.cs",
+        "sha": "2d6192275c65b1ff1fe7c0db10f72d3e0d6eeaf2",
+        "line": 39,
+        "text": "sealed class P5Cauterize(BossModule module) : Components.SimpleAOEGroups(module, [(uint)AID.Cauterize1, (uint)AID.Cauterize2], new AOEShapeRect(48f, 10f));"
+      },
+      "state": {
+        "path": "BossMod/Modules/Endwalker/Ultimate/DSW2/DSW2States.cs",
+        "sha": "fa077a6f751a4971c1ce46985b0ae51c01eae4ba",
+        "matches": [
+          {
+            "line": 424,
+            "text": "ComponentCondition<P5Cauterize>(id + 0x210u, 0.9f, static comp => comp.Casters.Count > 0, \"Green marker bait\")"
+          },
+          {
+            "line": 426,
+            "text": ".ActivateOnEnter<P5Cauterize>()"
+          },
+          {
+            "line": 432,
+            "text": ".DeactivateOnExit<P5Cauterize>() // these casts resolve ~0.2s before donut"
+          },
+          {
+            "line": 458,
+            "text": ".ActivateOnEnter<P5Cauterize>()"
+          },
+          {
+            "line": 464,
+            "text": ".DeactivateOnExit<P5Cauterize>() // these all three happen at the same time"
+          }
+        ]
+      },
+      "game": {
+        "Cast100ms": 60,
+        "CastType": 12,
+        "EffectRange": 48,
+        "Name": "Cauterize",
+        "XAxisModifier": 20
+      },
+      "limits": "Only observed exact native live cast; no markers, tether, future events, repeats, movement, knockback or ground effects."
+    },
+    {
+      "territory": 968,
+      "fight": "絕龍詩",
+      "phase": "P5",
+      "action": 27534,
+      "aid": "Cauterize2",
+      "label": "P5｜Cauterize2（直線）",
+      "shape": 3,
+      "anchor": 4,
+      "geometry": {
+        "radius": 15,
+        "angle": 90,
+        "width": 20,
+        "length": 48
+      },
+      "enum": {
+        "path": "BossMod/Modules/Endwalker/Ultimate/DSW2/DSW2Enums.cs",
+        "sha": "4a996ee72dba9e798c7b64aa22bc48b5caf2ac43",
+        "line": 214,
+        "text": "Cauterize2 = 27534, // Vidofnir->self, 6.0s cast, range 48 width 20 rect"
+      },
+      "component": {
+        "path": "BossMod/Modules/Endwalker/Ultimate/DSW2/DSW2.cs",
+        "sha": "2d6192275c65b1ff1fe7c0db10f72d3e0d6eeaf2",
+        "line": 39,
+        "text": "sealed class P5Cauterize(BossModule module) : Components.SimpleAOEGroups(module, [(uint)AID.Cauterize1, (uint)AID.Cauterize2], new AOEShapeRect(48f, 10f));"
+      },
+      "state": {
+        "path": "BossMod/Modules/Endwalker/Ultimate/DSW2/DSW2States.cs",
+        "sha": "fa077a6f751a4971c1ce46985b0ae51c01eae4ba",
+        "matches": [
+          {
+            "line": 424,
+            "text": "ComponentCondition<P5Cauterize>(id + 0x210u, 0.9f, static comp => comp.Casters.Count > 0, \"Green marker bait\")"
+          },
+          {
+            "line": 426,
+            "text": ".ActivateOnEnter<P5Cauterize>()"
+          },
+          {
+            "line": 432,
+            "text": ".DeactivateOnExit<P5Cauterize>() // these casts resolve ~0.2s before donut"
+          },
+          {
+            "line": 458,
+            "text": ".ActivateOnEnter<P5Cauterize>()"
+          },
+          {
+            "line": 464,
+            "text": ".DeactivateOnExit<P5Cauterize>() // these all three happen at the same time"
+          }
+        ]
+      },
+      "game": {
+        "Cast100ms": 60,
+        "CastType": 12,
+        "EffectRange": 48,
+        "Name": "Cauterize",
+        "XAxisModifier": 20
+      },
+      "limits": "Only observed exact native live cast; no markers, tether, future events, repeats, movement, knockback or ground effects."
+    },
+    {
+      "territory": 968,
+      "fight": "絕龍詩",
+      "phase": "P5",
+      "action": 27539,
+      "aid": "SpearOfTheFuryP5",
+      "label": "P5｜SpearOfTheFuryP5（直線）",
+      "shape": 3,
+      "anchor": 4,
+      "geometry": {
+        "radius": 15,
+        "angle": 90,
+        "width": 10,
+        "length": 50
+      },
+      "enum": {
+        "path": "BossMod/Modules/Endwalker/Ultimate/DSW2/DSW2Enums.cs",
+        "sha": "4a996ee72dba9e798c7b64aa22bc48b5caf2ac43",
+        "line": 225,
+        "text": "SpearOfTheFuryP5 = 27539, // SerZephirin->self, 6.0s cast, range 50 width 10 rect"
+      },
+      "component": {
+        "path": "BossMod/Modules/Endwalker/Ultimate/DSW2/DSW2.cs",
+        "sha": "2d6192275c65b1ff1fe7c0db10f72d3e0d6eeaf2",
+        "line": 41,
+        "text": "sealed class P5SpearOfTheFury(BossModule module) : Components.SimpleAOEs(module, (uint)AID.SpearOfTheFuryP5, new AOEShapeRect(50f, 5f));"
+      },
+      "state": {
+        "path": "BossMod/Modules/Endwalker/Ultimate/DSW2/DSW2States.cs",
+        "sha": "fa077a6f751a4971c1ce46985b0ae51c01eae4ba",
+        "matches": [
+          {
+            "line": 459,
+            "text": ".ActivateOnEnter<P5SpearOfTheFury>()"
+          },
+          {
+            "line": 465,
+            "text": ".DeactivateOnExit<P5SpearOfTheFury>();"
+          }
+        ]
+      },
+      "game": {
+        "Cast100ms": 60,
+        "CastType": 12,
+        "EffectRange": 50,
+        "Name": "Spear of the Fury",
+        "XAxisModifier": 10
+      },
+      "limits": "Only observed exact native live cast; no markers, tether, future events, repeats, movement, knockback or ground effects."
+    },
+    {
+      "territory": 887,
+      "fight": "絕亞歷山大",
+      "phase": "P1",
+      "action": 18466,
+      "aid": "ProteanWaveLiquidVisBoss",
+      "label": "P1｜ProteanWaveLiquidVisBoss（扇形）",
+      "shape": 2,
+      "anchor": 4,
+      "geometry": {
+        "radius": 40,
+        "angle": 30,
+        "width": 6,
+        "length": 15
+      },
+      "enum": {
+        "path": "BossMod/Modules/Shadowbringers/Ultimate/TEA/TEAEnums.cs",
+        "sha": "4c5bc38a3dd4479c6cc39cacd658eb962a14d0e8",
+        "line": 63,
+        "text": "ProteanWaveLiquidVisBoss = 18466, // BossP1->self, 3.0s cast, range 40 30-degree cone"
+      },
+      "component": {
+        "path": "BossMod/Modules/Shadowbringers/Ultimate/TEA/P1ProteanWaveLiquid.cs",
+        "sha": "c193a3ecf0aaf67370e8ad08afe870e9456a0f73",
+        "line": 3,
+        "text": "sealed class P1ProteanWaveLiquid(BossModule module) : Components.SimpleAOEGroups(module, [(uint)AID.ProteanWaveLiquidVisBoss, (uint)AID.ProteanWaveLiquidVisHelper], new AOEShapeCone(40f, 15f.Degrees()));"
+      },
+      "state": {
+        "path": "BossMod/Modules/Shadowbringers/Ultimate/TEA/TEAStates.cs",
+        "sha": "c1abc228a3f5be6c2e2adc0213f798d911d3f6a3",
+        "matches": [
+          {
+            "line": 136,
+            "text": "ActorCast(id + 1u, _module.BossP1, AID.ProteanWaveLiquidVisBoss, delay, 3f, true, \"Protean baited\")"
+          },
+          {
+            "line": 137,
+            "text": ".ActivateOnEnter<P1ProteanWaveLiquid>()"
+          },
+          {
+            "line": 138,
+            "text": ".DeactivateOnExit<P1ProteanWaveLiquid>();"
+          },
+          {
+            "line": 140,
+            "text": ".ActivateOnEnter<P1ProteanWaveLiquidInvisFixed>()"
+          },
+          {
+            "line": 141,
+            "text": ".ActivateOnEnter<P1ProteanWaveLiquidInvisBaited>()"
+          },
+          {
+            "line": 143,
+            "text": "ComponentCondition<P1ProteanWaveLiquidInvisFixed>(id + 0x20u, 1.9f, static comp => comp.NumCasts > 0, \"Protean 1\");"
+          },
+          {
+            "line": 144,
+            "text": "ComponentCondition<P1ProteanWaveLiquidInvisFixed>(id + 0x30u, 3.0f, static comp => comp.NumCasts > 1, \"Protean 2\")"
+          },
+          {
+            "line": 145,
+            "text": ".DeactivateOnExit<P1ProteanWaveLiquidInvisFixed>()"
+          },
+          {
+            "line": 146,
+            "text": ".DeactivateOnExit<P1ProteanWaveLiquidInvisBaited>()"
+          },
+          {
+            "line": 180,
+            "text": "ActorCast(id, _module.BossP1, AID.ProteanWaveLiquidVisBoss, delay, 3f, true, \"Protean baited\")"
+          },
+          {
+            "line": 181,
+            "text": ".ActivateOnEnter<P1ProteanWaveLiquid>()"
+          },
+          {
+            "line": 182,
+            "text": ".DeactivateOnExit<P1ProteanWaveLiquid>();"
+          },
+          {
+            "line": 184,
+            "text": ".ActivateOnEnter<P1ProteanWaveLiquidInvisFixed>()"
+          },
+          {
+            "line": 185,
+            "text": ".ActivateOnEnter<P1ProteanWaveLiquidInvisBaited>()"
+          },
+          {
+            "line": 189,
+            "text": "ComponentCondition<P1ProteanWaveLiquidInvisFixed>(id + 0x11u, 0.1f, static comp => comp.NumCasts > 0, \"Protean 1\");"
+          },
+          {
+            "line": 192,
+            "text": "ComponentCondition<P1ProteanWaveLiquidInvisFixed>(id + 0x20u, 2.1f, static comp => comp.NumCasts > 1, \"Protean 2\")"
+          },
+          {
+            "line": 193,
+            "text": ".DeactivateOnExit<P1ProteanWaveLiquidInvisFixed>()"
+          },
+          {
+            "line": 194,
+            "text": ".DeactivateOnExit<P1ProteanWaveLiquidInvisBaited>()"
+          }
+        ]
+      },
+      "game": {
+        "Cast100ms": 30,
+        "CastType": 13,
+        "EffectRange": 40,
+        "Name": "Protean Wave",
+        "XAxisModifier": 0
+      },
+      "limits": "Only observed exact native live cast; no markers, tether, future events, repeats, movement, knockback or ground effects."
+    },
+    {
+      "territory": 887,
+      "fight": "絕亞歷山大",
+      "phase": "P1",
+      "action": 18468,
+      "aid": "ProteanWaveLiquidVisHelper",
+      "label": "P1｜ProteanWaveLiquidVisHelper（扇形）",
+      "shape": 2,
+      "anchor": 4,
+      "geometry": {
+        "radius": 40,
+        "angle": 30,
+        "width": 6,
+        "length": 15
+      },
+      "enum": {
+        "path": "BossMod/Modules/Shadowbringers/Ultimate/TEA/TEAEnums.cs",
+        "sha": "4c5bc38a3dd4479c6cc39cacd658eb962a14d0e8",
+        "line": 64,
+        "text": "ProteanWaveLiquidVisHelper = 18468, // Helper->self, 3.0s cast, range 40 30-degree cone"
+      },
+      "component": {
+        "path": "BossMod/Modules/Shadowbringers/Ultimate/TEA/P1ProteanWaveLiquid.cs",
+        "sha": "c193a3ecf0aaf67370e8ad08afe870e9456a0f73",
+        "line": 3,
+        "text": "sealed class P1ProteanWaveLiquid(BossModule module) : Components.SimpleAOEGroups(module, [(uint)AID.ProteanWaveLiquidVisBoss, (uint)AID.ProteanWaveLiquidVisHelper], new AOEShapeCone(40f, 15f.Degrees()));"
+      },
+      "state": {
+        "path": "BossMod/Modules/Shadowbringers/Ultimate/TEA/TEAStates.cs",
+        "sha": "c1abc228a3f5be6c2e2adc0213f798d911d3f6a3",
+        "matches": [
+          {
+            "line": 137,
+            "text": ".ActivateOnEnter<P1ProteanWaveLiquid>()"
+          },
+          {
+            "line": 138,
+            "text": ".DeactivateOnExit<P1ProteanWaveLiquid>();"
+          },
+          {
+            "line": 140,
+            "text": ".ActivateOnEnter<P1ProteanWaveLiquidInvisFixed>()"
+          },
+          {
+            "line": 141,
+            "text": ".ActivateOnEnter<P1ProteanWaveLiquidInvisBaited>()"
+          },
+          {
+            "line": 143,
+            "text": "ComponentCondition<P1ProteanWaveLiquidInvisFixed>(id + 0x20u, 1.9f, static comp => comp.NumCasts > 0, \"Protean 1\");"
+          },
+          {
+            "line": 144,
+            "text": "ComponentCondition<P1ProteanWaveLiquidInvisFixed>(id + 0x30u, 3.0f, static comp => comp.NumCasts > 1, \"Protean 2\")"
+          },
+          {
+            "line": 145,
+            "text": ".DeactivateOnExit<P1ProteanWaveLiquidInvisFixed>()"
+          },
+          {
+            "line": 146,
+            "text": ".DeactivateOnExit<P1ProteanWaveLiquidInvisBaited>()"
+          },
+          {
+            "line": 181,
+            "text": ".ActivateOnEnter<P1ProteanWaveLiquid>()"
+          },
+          {
+            "line": 182,
+            "text": ".DeactivateOnExit<P1ProteanWaveLiquid>();"
+          },
+          {
+            "line": 184,
+            "text": ".ActivateOnEnter<P1ProteanWaveLiquidInvisFixed>()"
+          },
+          {
+            "line": 185,
+            "text": ".ActivateOnEnter<P1ProteanWaveLiquidInvisBaited>()"
+          },
+          {
+            "line": 189,
+            "text": "ComponentCondition<P1ProteanWaveLiquidInvisFixed>(id + 0x11u, 0.1f, static comp => comp.NumCasts > 0, \"Protean 1\");"
+          },
+          {
+            "line": 192,
+            "text": "ComponentCondition<P1ProteanWaveLiquidInvisFixed>(id + 0x20u, 2.1f, static comp => comp.NumCasts > 1, \"Protean 2\")"
+          },
+          {
+            "line": 193,
+            "text": ".DeactivateOnExit<P1ProteanWaveLiquidInvisFixed>()"
+          },
+          {
+            "line": 194,
+            "text": ".DeactivateOnExit<P1ProteanWaveLiquidInvisBaited>()"
+          }
+        ]
+      },
+      "game": {
+        "Cast100ms": 30,
+        "CastType": 13,
+        "EffectRange": 40,
+        "Name": "Protean Wave",
+        "XAxisModifier": 0
+      },
+      "limits": "Only observed exact native live cast; no markers, tether, future events, repeats, movement, knockback or ground effects."
+    },
+    {
+      "territory": 887,
+      "fight": "絕亞歷山大",
+      "phase": "P1",
+      "action": 18869,
+      "aid": "ProteanWaveTornadoVis",
+      "label": "P1｜ProteanWaveTornadoVis（扇形）",
+      "shape": 2,
+      "anchor": 4,
+      "geometry": {
+        "radius": 40,
+        "angle": 30,
+        "width": 6,
+        "length": 15
+      },
+      "enum": {
+        "path": "BossMod/Modules/Shadowbringers/Ultimate/TEA/TEAEnums.cs",
+        "sha": "4c5bc38a3dd4479c6cc39cacd658eb962a14d0e8",
+        "line": 56,
+        "text": "ProteanWaveTornadoVis = 18869, // Helper->self, 3.0s cast, range 40 30-degree cone (visible/avoidable, baited to closest)"
+      },
+      "component": {
+        "path": "BossMod/Modules/Shadowbringers/Ultimate/TEA/P1ProteanWaveTornado.cs",
+        "sha": "53ae4af1219c737c3c615aa61357eb4c7aec4ecb",
+        "line": 31,
+        "text": "sealed class P1ProteanWaveTornadoVisCast(BossModule module) : Components.SimpleAOEs(module, (uint)AID.ProteanWaveTornadoVis, new AOEShapeCone(40f, 15f.Degrees()));"
+      },
+      "state": {
+        "path": "BossMod/Modules/Shadowbringers/Ultimate/TEA/TEAStates.cs",
+        "sha": "c1abc228a3f5be6c2e2adc0213f798d911d3f6a3",
+        "matches": [
+          {
+            "line": 96,
+            "text": "ComponentCondition<P1ProteanWaveTornadoVisCast>(id + 1, 3.1f, static comp => comp.Casters.Count > 0)"
+          },
+          {
+            "line": 99,
+            "text": ".ActivateOnEnter<P1ProteanWaveTornadoVisCast>()"
+          },
+          {
+            "line": 105,
+            "text": "ComponentCondition<P1ProteanWaveTornadoVisCast>(id + 0x10u, 1f, static comp => comp.Casters.Count == 0)"
+          },
+          {
+            "line": 110,
+            "text": ".DeactivateOnExit<P1ProteanWaveTornadoVisCast>();"
+          },
+          {
+            "line": 188,
+            "text": ".ActivateOnEnter<P1ProteanWaveTornadoVisCast>();"
+          },
+          {
+            "line": 190,
+            "text": "ComponentCondition<P1ProteanWaveTornadoVisCast>(id + 0x12u, 0.9f, static comp => comp.Casters.Count > 0)"
+          },
+          {
+            "line": 196,
+            "text": "ComponentCondition<P1ProteanWaveTornadoVisCast>(id + 0x21u, 0.8f, static comp => comp.Casters.Count == 0)"
+          },
+          {
+            "line": 197,
+            "text": ".DeactivateOnExit<P1ProteanWaveTornadoVisCast>();"
+          }
+        ]
+      },
+      "game": {
+        "Cast100ms": 30,
+        "CastType": 13,
+        "EffectRange": 40,
+        "Name": "Protean Wave",
+        "XAxisModifier": 0
+      },
+      "limits": "Only observed exact native live cast; no markers, tether, future events, repeats, movement, knockback or ground effects."
+    },
+    {
+      "territory": 887,
+      "fight": "絕亞歷山大",
+      "phase": "P2",
+      "action": 19058,
+      "aid": "SpinCrusher",
+      "label": "P2｜SpinCrusher（扇形）",
+      "shape": 2,
+      "anchor": 4,
+      "geometry": {
+        "radius": 10,
+        "angle": 90,
+        "width": 6,
+        "length": 15
+      },
+      "enum": {
+        "path": "BossMod/Modules/Shadowbringers/Ultimate/TEA/TEAEnums.cs",
+        "sha": "4c5bc38a3dd4479c6cc39cacd658eb962a14d0e8",
+        "line": 90,
+        "text": "SpinCrusher = 19058, // CruiseChaser->self, 3.0s cast, range 5+R 90-degree cone"
+      },
+      "component": {
+        "path": "BossMod/Modules/Shadowbringers/Ultimate/TEA/TEA.cs",
+        "sha": "4c28a416632f608144b1e8d9b91078bbfe588cec",
+        "line": 34,
+        "text": "sealed class P2SpinCrusher(BossModule module) : Components.SimpleAOEs(module, (uint)AID.SpinCrusher, new AOEShapeCone(10f, 45f.Degrees()));"
+      },
+      "state": {
+        "path": "BossMod/Modules/Shadowbringers/Ultimate/TEA/TEAStates.cs",
+        "sha": "c1abc228a3f5be6c2e2adc0213f798d911d3f6a3",
+        "matches": [
+          {
+            "line": 234,
+            "text": "P2SpinCrusherCompressedWaterLightning(id + 0x30000u, 6.9f);"
+          },
+          {
+            "line": 299,
+            "text": "private void P2SpinCrusherCompressedWaterLightning(uint id, float delay)"
+          },
+          {
+            "line": 301,
+            "text": "ActorCast(id, _module.CruiseChaser, AID.SpinCrusher, delay, 3f, false, \"Baited cleave\")"
+          },
+          {
+            "line": 302,
+            "text": ".ActivateOnEnter<P2SpinCrusher>()"
+          },
+          {
+            "line": 303,
+            "text": ".DeactivateOnExit<P2SpinCrusher>();"
+          }
+        ]
+      },
+      "game": {
+        "Cast100ms": 30,
+        "CastType": 3,
+        "EffectRange": 5,
+        "Name": "Spin Crusher",
+        "XAxisModifier": 0
+      },
+      "limits": "Only observed exact native live cast; no markers, tether, future events, repeats, movement, knockback or ground effects."
+    },
+    {
+      "territory": 777,
+      "fight": "絕神兵",
+      "phase": "P1",
+      "action": 11091,
+      "aid": "Slipstream",
+      "label": "P1｜Slipstream（扇形）",
+      "shape": 2,
+      "anchor": 4,
+      "geometry": {
+        "radius": 11.7,
+        "angle": 90,
+        "width": 6,
+        "length": 15
+      },
+      "enum": {
+        "path": "BossMod/Modules/Stormblood/Ultimate/UWU/UWUEnums.cs",
+        "sha": "9fc8f4265a3719c9adb10592735cde20aab1f2eb",
+        "line": 35,
+        "text": "Slipstream = 11091, // Garuda->self, 2.5s cast, range 10+R 90-degree cone aoe"
+      },
+      "component": {
+        "path": "BossMod/Modules/Stormblood/Ultimate/UWU/UWU.cs",
+        "sha": "c6500c3d5105a24c8a9ca0f0fbb66ec7c7d96d52",
+        "line": 3,
+        "text": "sealed class P1Slipstream(BossModule module) : Components.SimpleAOEs(module, (uint)AID.Slipstream, new AOEShapeCone(11.7f, 45f.Degrees()));"
+      },
+      "state": {
+        "path": "BossMod/Modules/Stormblood/Ultimate/UWU/UWUStates.cs",
+        "sha": "b2868bbb3f2a3f1ff569bf00a448003770e7934a",
+        "matches": [
+          {
+            "line": 50,
+            "text": "P1SlipstreamMistralSong(id, 5.2f);"
+          },
+          {
+            "line": 59,
+            "text": "P1Slipstream(id + 0x80000u, 10.0f);"
+          },
+          {
+            "line": 61,
+            "text": "P1Slipstream(id + 0xA0000u, 5.5f);"
+          },
+          {
+            "line": 65,
+            "text": "private State P1Slipstream(uint id, float delay)"
+          },
+          {
+            "line": 67,
+            "text": "return ActorCast(id, _module.Garuda, AID.Slipstream, delay, 2.5f, true, \"Slipstream\")"
+          },
+          {
+            "line": 68,
+            "text": ".ActivateOnEnter<P1Slipstream>()"
+          },
+          {
+            "line": 69,
+            "text": ".DeactivateOnExit<P1Slipstream>();"
+          },
+          {
+            "line": 72,
+            "text": "private void P1SlipstreamMistralSong(uint id, float delay)"
+          },
+          {
+            "line": 74,
+            "text": "ActorCastStart(id, _module.Garuda, AID.Slipstream, delay, true)"
+          },
+          {
+            "line": 77,
+            "text": ".ActivateOnEnter<P1Slipstream>()"
+          },
+          {
+            "line": 78,
+            "text": ".DeactivateOnExit<P1Slipstream>();"
+          },
+          {
+            "line": 92,
+            "text": "P1Slipstream(id + 0x10u, 1.8f);"
+          },
+          {
+            "line": 160,
+            "text": "P1Slipstream(id + 0x10u, 7.8f)"
+          }
+        ]
+      },
+      "game": {
+        "Cast100ms": 25,
+        "CastType": 3,
+        "EffectRange": 10,
+        "Name": "Slipstream",
+        "XAxisModifier": 0
+      },
+      "limits": "Only observed exact native live cast; no markers, tether, future events, repeats, movement, knockback or ground effects."
+    },
+    {
+      "territory": 777,
+      "fight": "絕神兵",
+      "phase": "P4",
+      "action": 11150,
+      "aid": "MistralSongCone",
+      "label": "P4｜MistralSongCone（扇形）",
+      "shape": 2,
+      "anchor": 4,
+      "geometry": {
+        "radius": 21.7,
+        "angle": 150,
+        "width": 6,
+        "length": 15
+      },
+      "enum": {
+        "path": "BossMod/Modules/Stormblood/Ultimate/UWU/UWUEnums.cs",
+        "sha": "9fc8f4265a3719c9adb10592735cde20aab1f2eb",
+        "line": 131,
+        "text": "MistralSongCone = 11150, // Garuda->self, 2.0s cast, range 20+R 150-degree cone"
+      },
+      "component": {
+        "path": "BossMod/Modules/Stormblood/Ultimate/UWU/UWU.cs",
+        "sha": "c6500c3d5105a24c8a9ca0f0fbb66ec7c7d96d52",
+        "line": 45,
+        "text": "sealed class P5MistralSongCone(BossModule module) : Components.SimpleAOEs(module, (uint)AID.MistralSongCone, new AOEShapeCone(21.7f, 75f.Degrees()));"
+      },
+      "state": {
+        "path": "BossMod/Modules/Stormblood/Ultimate/UWU/UWUStates.cs",
+        "sha": "b2868bbb3f2a3f1ff569bf00a448003770e7934a",
+        "matches": [
+          {
+            "line": 854,
+            "text": "ActorCastStart(id + 0x32u, _module.Garuda, AID.MistralSongCone, 0.3f, false);"
+          },
+          {
+            "line": 858,
+            "text": ".ActivateOnEnter<P5MistralSongCone>();"
+          },
+          {
+            "line": 862,
+            "text": ".DeactivateOnExit<P5MistralSongCone>();"
+          }
+        ]
+      },
+      "game": {
+        "Cast100ms": 20,
+        "CastType": 3,
+        "EffectRange": 20,
+        "Name": "Mistral Song",
+        "XAxisModifier": 0
+      },
+      "limits": "Only observed exact native live cast; no markers, tether, future events, repeats, movement, knockback or ground effects."
+    },
+    {
+      "territory": 777,
+      "fight": "絕神兵",
+      "phase": "P4",
+      "action": 11140,
+      "aid": "AetherochemicalLaserCenter",
+      "label": "P4｜AetherochemicalLaserCenter（直線）",
+      "shape": 3,
+      "anchor": 4,
+      "geometry": {
+        "radius": 15,
+        "angle": 90,
+        "width": 8,
+        "length": 46
+      },
+      "enum": {
+        "path": "BossMod/Modules/Stormblood/Ultimate/UWU/UWUEnums.cs",
+        "sha": "9fc8f4265a3719c9adb10592735cde20aab1f2eb",
+        "line": 132,
+        "text": "AetherochemicalLaserCenter = 11140, // UltimaWeapon->self, 3.0s cast, range 40+R width 8 rect aoe"
+      },
+      "component": {
+        "path": "BossMod/Modules/Stormblood/Ultimate/UWU/UWU.cs",
+        "sha": "c6500c3d5105a24c8a9ca0f0fbb66ec7c7d96d52",
+        "line": 48,
+        "text": "sealed class P5AetherochemicalLaser(BossModule module) : Components.SimpleAOEGroups(module, [(uint)AID.AetherochemicalLaserCenter, (uint)AID.AetherochemicalLaserRight, (uint)AID.AetherochemicalLaserLeft], new AOEShapeRect(46f, 4f));"
+      },
+      "state": {
+        "path": "BossMod/Modules/Stormblood/Ultimate/UWU/UWUStates.cs",
+        "sha": "b2868bbb3f2a3f1ff569bf00a448003770e7934a",
+        "matches": [
+          {
+            "line": 868,
+            "text": "ActorCastStartMulti(id + 0x60u, _module.Ultima, [AID.AetherochemicalLaserCenter, AID.AetherochemicalLaserRight, AID.AetherochemicalLaserLeft], 1.2f, true, \"Feathers bait 2\")"
+          },
+          {
+            "line": 873,
+            "text": ".ActivateOnEnter<P5AetherochemicalLaser>()"
+          },
+          {
+            "line": 880,
+            "text": "ActorCastMulti(id + 0x70u, _module.Ultima, [AID.AetherochemicalLaserCenter, AID.AetherochemicalLaserRight, AID.AetherochemicalLaserLeft], 1.2f, 3f, true, \"Laser 2\")"
+          },
+          {
+            "line": 883,
+            "text": "ActorCastStartMulti(id + 0x80u, _module.Ultima, [AID.AetherochemicalLaserCenter, AID.AetherochemicalLaserRight, AID.AetherochemicalLaserLeft], 1.2f, true, \"Landslide bait\")"
+          },
+          {
+            "line": 893,
+            "text": ".DeactivateOnExit<P5AetherochemicalLaser>()"
+          }
+        ]
+      },
+      "game": {
+        "Cast100ms": 30,
+        "CastType": 4,
+        "EffectRange": 40,
+        "Name": "Aetherochemical Laser",
+        "XAxisModifier": 8
+      },
+      "limits": "Only observed exact native live cast; no markers, tether, future events, repeats, movement, knockback or ground effects."
+    },
+    {
+      "territory": 777,
+      "fight": "絕神兵",
+      "phase": "P4",
+      "action": 11141,
+      "aid": "AetherochemicalLaserRight",
+      "label": "P4｜AetherochemicalLaserRight（直線）",
+      "shape": 3,
+      "anchor": 4,
+      "geometry": {
+        "radius": 15,
+        "angle": 90,
+        "width": 8,
+        "length": 46
+      },
+      "enum": {
+        "path": "BossMod/Modules/Stormblood/Ultimate/UWU/UWUEnums.cs",
+        "sha": "9fc8f4265a3719c9adb10592735cde20aab1f2eb",
+        "line": 133,
+        "text": "AetherochemicalLaserRight = 11141, // UltimaWeapon->self, 3.0s cast, range 40+R width 8 rect aoe"
+      },
+      "component": {
+        "path": "BossMod/Modules/Stormblood/Ultimate/UWU/UWU.cs",
+        "sha": "c6500c3d5105a24c8a9ca0f0fbb66ec7c7d96d52",
+        "line": 48,
+        "text": "sealed class P5AetherochemicalLaser(BossModule module) : Components.SimpleAOEGroups(module, [(uint)AID.AetherochemicalLaserCenter, (uint)AID.AetherochemicalLaserRight, (uint)AID.AetherochemicalLaserLeft], new AOEShapeRect(46f, 4f));"
+      },
+      "state": {
+        "path": "BossMod/Modules/Stormblood/Ultimate/UWU/UWUStates.cs",
+        "sha": "b2868bbb3f2a3f1ff569bf00a448003770e7934a",
+        "matches": [
+          {
+            "line": 868,
+            "text": "ActorCastStartMulti(id + 0x60u, _module.Ultima, [AID.AetherochemicalLaserCenter, AID.AetherochemicalLaserRight, AID.AetherochemicalLaserLeft], 1.2f, true, \"Feathers bait 2\")"
+          },
+          {
+            "line": 873,
+            "text": ".ActivateOnEnter<P5AetherochemicalLaser>()"
+          },
+          {
+            "line": 880,
+            "text": "ActorCastMulti(id + 0x70u, _module.Ultima, [AID.AetherochemicalLaserCenter, AID.AetherochemicalLaserRight, AID.AetherochemicalLaserLeft], 1.2f, 3f, true, \"Laser 2\")"
+          },
+          {
+            "line": 883,
+            "text": "ActorCastStartMulti(id + 0x80u, _module.Ultima, [AID.AetherochemicalLaserCenter, AID.AetherochemicalLaserRight, AID.AetherochemicalLaserLeft], 1.2f, true, \"Landslide bait\")"
+          },
+          {
+            "line": 893,
+            "text": ".DeactivateOnExit<P5AetherochemicalLaser>()"
+          }
+        ]
+      },
+      "game": {
+        "Cast100ms": 30,
+        "CastType": 4,
+        "EffectRange": 40,
+        "Name": "Aetherochemical Laser",
+        "XAxisModifier": 8
+      },
+      "limits": "Only observed exact native live cast; no markers, tether, future events, repeats, movement, knockback or ground effects."
+    },
+    {
+      "territory": 777,
+      "fight": "絕神兵",
+      "phase": "P4",
+      "action": 11142,
+      "aid": "AetherochemicalLaserLeft",
+      "label": "P4｜AetherochemicalLaserLeft（直線）",
+      "shape": 3,
+      "anchor": 4,
+      "geometry": {
+        "radius": 15,
+        "angle": 90,
+        "width": 8,
+        "length": 46
+      },
+      "enum": {
+        "path": "BossMod/Modules/Stormblood/Ultimate/UWU/UWUEnums.cs",
+        "sha": "9fc8f4265a3719c9adb10592735cde20aab1f2eb",
+        "line": 134,
+        "text": "AetherochemicalLaserLeft = 11142, // UltimaWeapon->self, 3.0s cast, range 40+R width 8 rect aoe"
+      },
+      "component": {
+        "path": "BossMod/Modules/Stormblood/Ultimate/UWU/UWU.cs",
+        "sha": "c6500c3d5105a24c8a9ca0f0fbb66ec7c7d96d52",
+        "line": 48,
+        "text": "sealed class P5AetherochemicalLaser(BossModule module) : Components.SimpleAOEGroups(module, [(uint)AID.AetherochemicalLaserCenter, (uint)AID.AetherochemicalLaserRight, (uint)AID.AetherochemicalLaserLeft], new AOEShapeRect(46f, 4f));"
+      },
+      "state": {
+        "path": "BossMod/Modules/Stormblood/Ultimate/UWU/UWUStates.cs",
+        "sha": "b2868bbb3f2a3f1ff569bf00a448003770e7934a",
+        "matches": [
+          {
+            "line": 868,
+            "text": "ActorCastStartMulti(id + 0x60u, _module.Ultima, [AID.AetherochemicalLaserCenter, AID.AetherochemicalLaserRight, AID.AetherochemicalLaserLeft], 1.2f, true, \"Feathers bait 2\")"
+          },
+          {
+            "line": 873,
+            "text": ".ActivateOnEnter<P5AetherochemicalLaser>()"
+          },
+          {
+            "line": 880,
+            "text": "ActorCastMulti(id + 0x70u, _module.Ultima, [AID.AetherochemicalLaserCenter, AID.AetherochemicalLaserRight, AID.AetherochemicalLaserLeft], 1.2f, 3f, true, \"Laser 2\")"
+          },
+          {
+            "line": 883,
+            "text": "ActorCastStartMulti(id + 0x80u, _module.Ultima, [AID.AetherochemicalLaserCenter, AID.AetherochemicalLaserRight, AID.AetherochemicalLaserLeft], 1.2f, true, \"Landslide bait\")"
+          },
+          {
+            "line": 893,
+            "text": ".DeactivateOnExit<P5AetherochemicalLaser>()"
+          }
+        ]
+      },
+      "game": {
+        "Cast100ms": 30,
+        "CastType": 4,
+        "EffectRange": 40,
+        "Name": "Aetherochemical Laser",
+        "XAxisModifier": 8
+      },
+      "limits": "Only observed exact native live cast; no markers, tether, future events, repeats, movement, knockback or ground effects."
+    }
+  ]
+}

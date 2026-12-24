@@ -10,10 +10,10 @@ public sealed class UltimateCatalog
 {
     public static readonly (string Code,uint Territory,string Name,int Count)[] Expected=
     [
-        ("DMU",1363,"絕妖星亂舞",2),("FRU",1238,"絕伊甸",6),("DSR",968,"絕龍詩",2),
-        ("TOP",1122,"絕歐米茄",2),("TEA",887,"絕亞歷山大",1),("UWU",777,"絕神兵",1),("UCOB",733,"絕巴哈姆特",1)
+        ("DMU",1363,"絕妖星亂舞",6),("FRU",1238,"絕伊甸",14),("DSR",968,"絕龍詩",8),
+        ("TOP",1122,"絕歐米茄",4),("TEA",887,"絕亞歷山大",5),("UWU",777,"絕神兵",6),("UCOB",733,"絕巴哈姆特",4)
     ];
-    public static readonly IReadOnlySet<(uint Territory,uint Action)> Partial = new HashSet<(uint,uint)>{(1363,47927),(887,18513),(733,9968)};
+    public static readonly IReadOnlySet<(uint Territory,uint Action)> Partial = new HashSet<(uint,uint)>{(1363,47927),(887,18513),(733,9968),(733,9962)};
     public IReadOnlyList<UltimateFight> Fights {get;}
     public string? Error {get;}
     UltimateCatalog(IReadOnlyList<UltimateFight> fights,string? error=null){Fights=fights;Error=error;}
@@ -35,7 +35,7 @@ public sealed class UltimateCatalog
         {
             using var index=JsonDocument.Parse(Read("index.json"));
             var root=index.RootElement;
-            if(root.GetProperty("format").GetString()!="xaiver-draw-ultimate-evidence-v1" || root.GetProperty("runtimeSchema").GetInt32()!=1 || root.GetProperty("defaultEnabled").GetBoolean())
+            if(root.GetProperty("format").GetString()!="xaiver-draw-ultimate-evidence-v2" || root.GetProperty("runtimeSchema").GetInt32()!=1 || root.GetProperty("defaultEnabled").GetBoolean())
                 throw new InvalidDataException("pack schema");
             var rows=root.GetProperty("modules").EnumerateArray().ToArray();
             if(rows.Length!=Expected.Length)throw new InvalidDataException("pack count");
@@ -47,7 +47,7 @@ public sealed class UltimateCatalog
                     row.GetProperty("file").GetString()!=$"modules/{exp.Code}.json")throw new InvalidDataException("pack identity");
                 if(!ModuleLibrary.TryImport(Read(exp.Code+".json"),out var parsed)||parsed is null ||
                     parsed.Territory!=exp.Territory || parsed.Name!=exp.Name || parsed.Rules.Length!=exp.Count ||
-                    parsed.Rules.Any(r=>r.Enabled || r.Anchor!=Anchor.Caster || r.Shape is not (Shape.Circle or Shape.Ring) || r.Delay!=0||r.Duration!=0||r.Heading!=0)
+                    parsed.Rules.Any(r=>r.Enabled || (r.Anchor==Anchor.Caster?r.Shape is not (Shape.Circle or Shape.Ring):r.Anchor is not (Anchor.NativeSelfCast or Anchor.NativeObservedTarget)) || r.Delay!=0||r.Duration!=0||r.Heading!=0)
                     || parsed.Rules.Select(r=>r.Action).Distinct().Count()!=exp.Count)throw new InvalidDataException("pack rules");
                 var phases=new List<UltimatePhase>();
                 foreach(var p in row.GetProperty("phaseCounts").EnumerateArray())
@@ -60,7 +60,7 @@ public sealed class UltimateCatalog
                 if(phases.Sum(p=>p.Rules.Count)!=parsed.Rules.Length)throw new InvalidDataException("unassigned rule");
                 result.Add(new(exp.Code,exp.Territory,exp.Name,phases));
             }
-            if(result.SelectMany(f=>f.Rules).Count()!=15 || !Partial.All(p=>result.SelectMany(f=>f.Rules).Any(r=>(r.Territory,r.Action)==p)))throw new InvalidDataException("pack total");
+            if(result.SelectMany(f=>f.Rules).Count()!=47 || result.SelectMany(f=>f.Rules).Count(r=>r.Anchor==Anchor.Caster)!=15 || !Partial.All(p=>result.SelectMany(f=>f.Rules).Any(r=>(r.Territory,r.Action)==p)))throw new InvalidDataException("pack total");
             return new(result);
         }
         catch(Exception){return new([],"絕本資料包完整性檢查失敗，所有內建規則皆停用。");}

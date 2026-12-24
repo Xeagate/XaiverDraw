@@ -1,0 +1,28 @@
+{
+  "Schema": 1,
+  "Territory": 887,
+  "Name": "絕亞歷山大",
+  "Rules": [
+    {
+      "Territory": 887,
+      "Action": 18513,
+      "Shape": 0,
+      "Radius": 5,
+      "Inner": 0,
+      "Angle": 90,
+      "Width": 6,
+      "Length": 15,
+      "Enabled": false,
+      "Label": "P2｜隱形地雷散佈（初始讀條圈）",
+      "Module": "絕亞歷山大",
+      "Color": 4284982527,
+      "Anchor": 0,
+      "FixedX": 0,
+      "FixedY": 0,
+      "FixedZ": 0,
+      "Heading": 0,
+      "Delay": 0,
+      "Duration": 0
+    }
+  ]
+}

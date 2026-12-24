@@ -8,6 +8,7 @@ using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.ClientState.Objects.Enums;
 using Dalamud.Game.ClientState.Objects.Types;
 using Dalamud.Game.ClientState.Objects.SubKinds;
+using NativeCharacter=FFXIVClientStructs.FFXIV.Client.Game.Character.Character;
 using Dalamud.Game.Command;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
@@ -66,6 +67,7 @@ public sealed class Plugin : IDalamudPlugin
     readonly ObservationBuffer observation=new();
     readonly RuleFrames frames=new();
     readonly RuleFrames ultimateFrames=new();
+    readonly NativeCastTracker nativeCasts=new();
     readonly UltimateCatalog ultimate=UltimateCatalog.Load();
     readonly System.Diagnostics.Stopwatch elapsed=System.Diagnostics.Stopwatch.StartNew();
     bool window, preview, manualWorld, record, disposed, toRules, manualDraftActive, quickManual;
@@ -81,7 +83,7 @@ public sealed class Plugin : IDalamudPlugin
     string label="", message="";
     ulong selected;
     static readonly string[] Shapes=["圓形","圓環","扇形","長方形","線段","塔形標記","雷射示意","擊退方向示意"];
-    static readonly string[] Anchors=["施法者","自己","已觀察讀條目標","固定世界座標"];
+    static readonly string[] Anchors=["施法者","自己","已觀察讀條目標","固定世界座標","驗證原生自體讀條","驗證原生隊友目標讀條"];
     const uint RuleColor=0xFF67A4FF, PreviewColor=0xFFE4D77A, ManualColor=0xFFFFA875;
     public Plugin(IDalamudPluginInterface pi, IClientState client, IObjectTable objects, IGameGui gui, ICommandManager commands, ICondition condition,IDataManager data,ITextureProvider textures,IPartyList party)
     {
@@ -103,7 +105,7 @@ public sealed class Plugin : IDalamudPlugin
         client.TerritoryChanged+=TerritoryChanged;
         client.MapIdChanged+=MapChanged;
     }
-    void TerritoryChanged(uint _) { preview=false;manualWorld=false;selected=0;frames.Reset();ultimateFrames.Reset();mapIdentity=null;loadedIdentity=null;mapTexture=null;mapProjection=null; }
+    void TerritoryChanged(uint _) { preview=false;manualWorld=false;selected=0;frames.Reset();ultimateFrames.Reset();nativeCasts.Reset();mapIdentity=null;loadedIdentity=null;mapTexture=null;mapProjection=null; }
     void MapChanged(uint _) => TerritoryChanged(0);
     void Open() { if (!disposed) window=true; }
     void OpenSettingsPage(){if(disposed)return;window=true;nav=-1;toRules=false;navigation.OpenSettings();}
@@ -144,30 +146,41 @@ public sealed class Plugin : IDalamudPlugin
                 if(obj.GameObjectId==0||mapIds.Contains(obj.GameObjectId)||!DrawEngine.IsFinite(obj.Position)||!float.IsFinite(obj.Rotation))continue;
                 MapActor? marker=null;
                 if(obj is IBattleNpc npc && (npc.StatusFlags&StatusFlags.Hostile)!=0)
-                    marker=Marker(npc,ActorKind.Hostile,EnemyAlias(npc));
+                    marker=Marker(npc,ActorKind.Hostile,MapNpcAlias(npc,ActorKind.Hostile));
                 else if(obj is IPlayerCharacter && obj.IsTargetable)
                     marker=Marker(obj,ActorKind.OtherPlayer,$"附近玩家 {++nearbyPlayer}");
                 else if(obj.IsTargetable && (obj.ObjectKind==ObjectKind.EventNpc ||
                     obj is IBattleNpc { BattleNpcKind: BattleNpcSubKind.Combatant or BattleNpcSubKind.NpcPartyMember }))
-                    marker=Marker(obj,ActorKind.FriendlyNpc,obj is IBattleNpc friend?
-                        ((friend.StatusFlags&StatusFlags.Friend)!=0?$"友方 NPC #{friend.NameId}":$"中立／敵對未確認 NPC #{friend.NameId}"):$"NPC #{obj.BaseId}");
+                    marker=Marker(obj,ActorKind.FriendlyNpc,MapNpcAlias(obj,ActorKind.FriendlyNpc));
                 if(marker is not null && marker.Valid){markers.Add(marker);mapIds.Add(marker.Id);}
             }
         }
         mapSourceCount=markers.Count(m=>m.Valid);
         var idle=new List<Cast>();
+        var enabledRules=config.Rules.Where(r=>!config.DisabledModules.Contains(new(r.Territory,r.Module))).ToArray();
+        var builtinRules=ultimate.Active(client.TerritoryType,config.Enabled,config.EnabledUltimateDuties,config.EnabledUltimateRules).ToArray();
+        var nativeActions=enabledRules.Concat(builtinRules).Where(r=>r.Enabled&&r.Valid&&r.Territory==client.TerritoryType&&
+            r.Anchor is Anchor.NativeSelfCast or Anchor.NativeObservedTarget).Select(r=>r.Action).ToHashSet();
+        bool needsNative=active&&config.Enabled&&nativeActions.Count>0;
+        nativeCasts.BeginFrame(needsNative,client.TerritoryType,elapsed.Elapsed.TotalSeconds);
         if(mapActive && (window || config.Enabled)) foreach(var obj in objects)
         {
             if(obj is not IBattleNpc npc || (npc.StatusFlags & StatusFlags.Hostile) == 0) continue;
             if(window && observed.Count<MapRecording.MaxActors){string alias=EnemyAlias(npc);observed.Add((npc,alias,ActorKind.Hostile));}
+            if(npc.IsDead||!npc.IsCasting)nativeCasts.ObserveIdle(npc.GameObjectId);
             if(npc.IsDead || !active)continue;
             var list=npc.IsCasting?actors:idle;
             if(list.Count>=DrawEngine.MaxActors) continue;
-            var target=npc.IsCasting && npc.CastTargetObjectId!=0?objects.SearchById(npc.CastTargetObjectId):null;
-            list.Add(new(client.TerritoryType,npc.CastActionId,npc.GameObjectId,true,npc.IsCasting,
-                npc.CastActionType==(byte)FFXIVClientStructs.FFXIV.Client.Game.ActionType.Action,npc.Position,npc.Rotation,npc.CurrentCastTime,npc.TotalCastTime,target?.Position,target?.Rotation,target?.GameObjectId??0));
+            var castTargetId=npc.IsCasting?npc.CastTargetObjectId:0;
+            var target=castTargetId!=0?objects.SearchById(castTargetId):null;
+            var snapshot=new Cast(client.TerritoryType,npc.CastActionId,npc.GameObjectId,true,npc.IsCasting,
+                npc.CastActionType==(byte)FFXIVClientStructs.FFXIV.Client.Game.ActionType.Action,npc.Position,npc.Rotation,npc.CurrentCastTime,npc.TotalCastTime,target?.Position,target?.Rotation,castTargetId);
+            if(needsNative&&snapshot.Casting&&snapshot.NativeAction&&nativeActions.Contains(snapshot.Action))
+                snapshot=snapshot with{NativeGeometry=ReadNativeCast(npc,snapshot,target)};
+            list.Add(snapshot);
             if(actors.Count>=DrawEngine.MaxActors && (!window || observed.Count>=MapRecording.MaxActors)) break;
         }
+        nativeCasts.EndFrame();
         actors.AddRange(idle.Take(DrawEngine.MaxActors-actors.Count));
         observation.Update(active && window && record,client.TerritoryType,actors,DateTimeOffset.Now);
         var center=mapActive?local!.Position:Vector3.Zero;
@@ -176,9 +189,7 @@ public sealed class Plugin : IDalamudPlugin
         if(selected!=0 && anchor is null) selected=0;
         var manualCenter=anchor?.Center??center;
         var manualFacing=anchor?.Facing??facing;
-        var enabledRules=config.Rules.Where(r=>!config.DisabledModules.Contains(new(r.Territory,r.Module)));
         var customLines=frames.Draw(active && config.Enabled,client.TerritoryType,enabledRules,actors,center,facing,elapsed.Elapsed.TotalSeconds);
-        var builtinRules=ultimate.Active(client.TerritoryType,config.Enabled,config.EnabledUltimateDuties,config.EnabledUltimateRules);
         var builtinLines=ultimateFrames.Draw(active && config.Enabled,client.TerritoryType,builtinRules,actors,center,facing,elapsed.Elapsed.TotalSeconds);
         var ruleLines=customLines.Concat(builtinLines).Take(DrawEngine.MaxSegments).ToArray();
         var manualLines=ManualLines(config.Manual,manualCenter,manualFacing);
@@ -197,6 +208,38 @@ public sealed class Plugin : IDalamudPlugin
         if(window && manualWorld) WorldLines(manualLines);
         if(window && preview) WorldLines(draftLines);
     }
+    // API15 bundled typed Character accessor, read-only and only for enabled matched AIDs.
+    // Never consume native ground target coordinates, scan offsets, or write native memory.
+    NativeCastGeometry? ReadNativeCast(IBattleNpc npc,Cast snapshot,IGameObject? target)
+    {
+        NativeCastGeometry? proof=null;
+        try{proof=ReadTypedNativeCast(npc,snapshot,target);}catch(Exception){}
+        if(proof is null)nativeCasts.Invalidate(snapshot);
+        return proof;
+    }
+    unsafe NativeCastGeometry? ReadTypedNativeCast(IBattleNpc npc,Cast snapshot,IGameObject? target)
+    {
+        var address=npc.Address;
+        if(address==nint.Zero||npc.GameObjectId!=snapshot.ObjectId||npc.IsDead||!npc.IsCasting||!snapshot.NativeAction)return null;
+        var publicTarget=npc.CastTargetObjectId;var publicType=npc.CastActionType;var publicBase=npc.BaseCastTime;
+        if(publicTarget!=snapshot.TargetId)return null;
+        var chr=(NativeCharacter*)address;
+        var native=chr->GetCastInfo();
+        if(native==null)return null;
+        var sample=new NativeCastSample(snapshot,publicType,publicTarget,publicBase,!npc.IsDead,
+            native->IsCasting,(byte)native->ActionType,native->ActionId,(ulong)native->TargetId,
+            native->CurrentCastTime,native->BaseCastTime,chr->CastRotation,target?.GameObjectId??0,
+            target is IPlayerCharacter player&&!player.IsDead&&
+            (objects.LocalPlayer?.GameObjectId==player.GameObjectId||party.Take(8).Any(m=>m.GameObject?.GameObjectId==player.GameObjectId)));
+        var reElapsed=npc.CurrentCastTime;var reTotal=npc.TotalCastTime;var reBase=npc.BaseCastTime;
+        if(npc.Address!=address||npc.GameObjectId!=snapshot.ObjectId||!npc.IsCasting||npc.IsDead||
+            npc.CastActionId!=snapshot.Action||npc.CastActionType!=publicType||npc.CastTargetObjectId!=publicTarget||
+            !float.IsFinite(reElapsed)||!float.IsFinite(reTotal)||!float.IsFinite(reBase)||Math.Abs(reElapsed-snapshot.Current)>.05f||
+            Math.Abs(reTotal-snapshot.Total)>.05f||Math.Abs(reBase-publicBase)>.05f||
+            (target is not null&&(target.GameObjectId!=snapshot.TargetId||target.Position!=snapshot.TargetCenter)))return null;
+        return nativeCasts.Observe(sample);
+    }
+
     static string PlayerAlias(IGameObject actor,bool self,int slot)
     {
         string role="職業未知";
@@ -206,6 +249,23 @@ public sealed class Plugin : IDalamudPlugin
             try{var abbr=ch.ClassJob.Value.Abbreviation.ExtractText();if(!string.IsNullOrWhiteSpace(abbr))role=abbr;}catch(Exception){}
         }
         return self?$"自己（{role}）":$"隊友 {slot}（{role}）";
+    }
+    string MapNpcAlias(IGameObject obj,ActorKind kind)
+    {
+        if(obj is IPlayerCharacter)return MapNpcLabels.Get(ActorKind.OtherPlayer,0,null);
+        if(kind is not (ActorKind.Hostile or ActorKind.FriendlyNpc)||obj is not IBattleNpc&&obj.ObjectKind!=ObjectKind.EventNpc)
+            return MapNpcLabels.Get(kind,0,null);
+        uint id=obj is IBattleNpc npc ? npc.NameId : obj.BaseId;
+        // Public visible NPC name only. Do not read any player name; fight aliases remain independent.
+        string? name=null,sheet=null;
+        try{name=obj.Name.TextValue;}catch(Exception){}
+        if(string.IsNullOrWhiteSpace(name)&&obj is IBattleNpc battle)
+        {
+            try{if(data.GetExcelSheet<BNpcName>().TryGetRow(battle.NameId,out var row))sheet=row.Singular.ExtractText();}catch(Exception){}
+        }
+        var label=MapNpcLabels.Get(kind,id,name,sheet);
+        if(kind==ActorKind.FriendlyNpc&&obj is IBattleNpc b&&(b.StatusFlags&StatusFlags.Friend)==0)label+="（敵對未確認）";
+        return label;
     }
     string EnemyAlias(IBattleNpc npc)
     {
@@ -465,39 +525,26 @@ public sealed class Plugin : IDalamudPlugin
     }
     void DrawHome()
     {
-        if(ImGui.BeginChild("##hero",new Vector2(0,ReadingLayout.HeroHeight(ImGui.GetFontSize(),ImGui.GetContentRegionAvail().X)),true))
+        Section("Xaiver Draw");
+        if(homeIcon is {} icon&&icon.TryGetWrap(out var wrap,out _))
         {
-            MatchChildReadingScale();
-            var pos=ImGui.GetWindowPos();var size=ImGui.GetWindowSize();var dl=ImGui.GetWindowDrawList();
-            dl.AddRectFilledMultiColor(pos,pos+size,Palette.Packed(Palette.Raised),Palette.Packed(Palette.Hover),Palette.Packed(Palette.Surface),Palette.Packed(Palette.Surface));
-            dl.AddLine(pos+new Vector2(9,2),pos+new Vector2(size.X-9,2),Palette.Packed(Palette.Secondary,140),1.2f);
-            if(homeIcon is {} icon && icon.TryGetWrap(out var wrap,out _)){ImGui.Image(wrap.Handle,new Vector2(76,76));FlowNext(20);}
-            ImGui.BeginGroup();
-            ImGui.TextColored(Palette.Color(Palette.Accent),"Xaiver Draw");
-            ImGui.TextWrapped("v0.1.6.0｜繁中機制視覺化工作台");
-            ColoredWrap(Palette.Color(Palette.Muted),"唯讀・本機觀察・原創資料模組");
-            ImGui.TextColored(Palette.Color(Palette.Secondary),Palette.Name);
-            ImGui.EndGroup();
+            ImGui.Image(wrap.Handle,new Vector2(64,64));FlowNext(22);
         }
-        ImGui.EndChild();
-        Section("工作區","選擇要開啟的工具");
-        (string title,string detail,int dest)[] shortcuts=[("01  模組","絕本分階段與自訂規則",1),("02  快速繪圖","新增讀條規則或手動畫布",2),("03  戰鬥記錄","本機觀察、篩選及匯出",3),("04  即時戰場","地圖、角色與回放",4),("05  資料庫","觀察技能、圖形範本與分享",5),("06  設定","主題配色與功能說明",6)];
-        int columns=ReadingLayout.CardColumns(ImGui.GetContentRegionAvail().X,ImGui.GetFontSize());
-        if(ImGui.BeginTable("##home-cards",columns,ImGuiTableFlags.SizingStretchSame))
+        ImGui.BeginGroup();
+        ImGui.TextWrapped("v0.1.7.0｜機制視覺化工作台");
+        ImGui.TextWrapped($"主題：{Palette.Name}");
+        ImGui.TextWrapped("本機觀察與自訂機制預覽");
+        ImGui.EndGroup();
+        Section("工作區");
+        (string title,string detail,int dest)[] shortcuts=[("模組","絕本分階段與自訂規則",1),("快速繪圖","新增讀條規則或手動畫布",2),("戰鬥記錄","本機觀察、篩選及匯出",3),("即時戰場","地圖、角色與回放",4),("資料庫","觀察技能、圖形範本與分享",5),("設定","主題配色與功能說明",6)];
+        foreach(var entry in shortcuts)
         {
-            foreach(var entry in shortcuts)
-            {
-                ImGui.TableNextColumn();ImGui.PushID(entry.dest);
-                if(ImGui.BeginChild("##shortcut",new Vector2(0,ReadingLayout.CardHeight(ImGui.GetFontSize())),true))
-                {
-                    MatchChildReadingScale();
-                    if(ImGui.Button(entry.title,new Vector2(-1,Math.Max(32,ImGui.GetFrameHeight()))))
-                    {if(entry.dest==6)OpenSettingsPage();else nav=entry.dest;}
-                    ImGui.TextWrapped(entry.detail);
-                }
-                ImGui.EndChild();ImGui.PopID();
-            }
-            ImGui.EndTable();
+            ImGui.PushID(entry.dest);
+            if(ImGui.Button(entry.title,new Vector2(Math.Min(10*ImGui.GetFontSize(),ImGui.GetContentRegionAvail().X),0)))
+            {if(entry.dest==6)OpenSettingsPage();else nav=entry.dest;}
+            FlowNext(18);ImGui.TextWrapped(entry.detail);
+            ImGui.Spacing();
+            ImGui.PopID();
         }
         Section("本機狀態");
         ImGui.TextWrapped($"自訂規則 {config.Rules.Count}　｜　戰鬥事件 {fight.Events.Count}　｜　錄製地圖 {mapRecording.Frames.Count} 幀");
@@ -706,7 +753,8 @@ public sealed class Plugin : IDalamudPlugin
         FieldLabel("區域 ID");ImGui.InputInt("##區域 ID",ref territory);FieldLabel("模組名稱");ImGui.InputText("##模組名稱",ref moduleName,128);FieldLabel("敵方技能 ID");ImGui.InputInt("##敵方技能 ID",ref action);ShapeInputs();
         FieldLabel("定位方式");ImGui.Combo("##定位方式",ref anchorType,Anchors,Anchors.Length);
         if(anchorType==3){FieldLabel("固定 X");ImGui.InputFloat("##固定 X",ref fixedX);FieldLabel("固定 Y");ImGui.InputFloat("##固定 Y",ref fixedY);FieldLabel("固定 Z");ImGui.InputFloat("##固定 Z",ref fixedZ);}
-        FieldLabel("朝向偏移（度）");ImGui.InputFloat("##朝向偏移（度）",ref ruleHeading);FieldLabel("觀察後延遲（秒）");ImGui.InputFloat("##觀察後延遲（秒）",ref delay);FieldLabel("顯示時間（0＝讀條中）");ImGui.InputFloat("##顯示時間（0＝讀條中）",ref duration);
+        FieldLabel("朝向偏移（度）");ImGui.InputFloat("##朝向偏移（度）",ref ruleHeading);
+        if(anchorType is 4 or 5)ImGui.TextWrapped("原生讀條定位必須零偏移、零延遲與零持續時間；目標型只支援圓形／圓環。");FieldLabel("觀察後延遲（秒）");ImGui.InputFloat("##觀察後延遲（秒）",ref delay);FieldLabel("顯示時間（0＝讀條中）");ImGui.InputFloat("##顯示時間（0＝讀條中）",ref duration);
         ImGui.TextWrapped("延遲與時間以首次觀察到讀條為起點，位置保留首次觀察座標，不是命中時刻。");
         if(ImGui.Button(editRule>=0?"儲存規則編輯":"新增規則"))
         {
@@ -745,7 +793,7 @@ public sealed class Plugin : IDalamudPlugin
     void DrawModules()
     {
         Section("內建絕本｜7 場");
-        ImGui.TextWrapped("15 個已觀察讀條的幾何範圍（12 簡單、3 僅首段），不是完整機制。每場總開關和個別規則預設皆關閉，階段僅整理，非自動階段偵測。");
+        ImGui.TextWrapped("47 個已驗證來源的讀條幾何（15 既有、32 需原生讀條證明），不是完整機制。每場總開關和個別規則預設皆關閉，階段僅整理，非自動階段偵測。");
         if(ultimate.Error is {} error)ImGui.TextWrapped(error);
         foreach(var fight in ultimate.Fights)
         {
@@ -772,7 +820,8 @@ public sealed class Plugin : IDalamudPlugin
                             if(ImGui.Checkbox("##builtin-rule",ref enabled))
                             {if(enabled)config.EnabledUltimateRules.Add(key);else config.EnabledUltimateRules.Remove(key);Save();}
                             FlowNext();ImGui.TextWrapped($"{r.Label}　技能 {r.Action}　{Shapes[(int)r.Shape]}");
-                            if(UltimateCatalog.Partial.Contains((r.Territory,r.Action)))ColoredWrap(Palette.Color(Palette.Warning),"僅初始／首段讀條範圍，不含後續移動、地雷或地板效果。");
+                            if(UltimateCatalog.Partial.Contains((r.Territory,r.Action)))ColoredWrap(Palette.Color(Palette.Warning),"僅初始／首段讀條範圍，不含後續連擊、移動、地雷或地板效果。");
+                            if(r.Anchor is Anchor.NativeSelfCast or Anchor.NativeObservedTarget)ColoredWrap(Palette.Color(Palette.Muted),"需取得原生有效讀條證明；讀條起始或方向／目標不符即不畫。");
                             if(r.Territory==777&&r.Action==11078)ColoredWrap(Palette.Color(Palette.Muted),"只在棘羽仍可被觀察為活著且敵對、正在原生讀條時繪製。");
                             ImGui.PopID();
                         }
@@ -852,7 +901,7 @@ public sealed class Plugin : IDalamudPlugin
     void Save()=>pi.SavePluginConfig(config);
     public void Dispose()
     {
-        disposed=true;preview=false;manualWorld=false;record=false;window=false;observation.Clear();frames.Reset();ultimateFrames.Reset();
+        disposed=true;preview=false;manualWorld=false;record=false;window=false;observation.Clear();frames.Reset();ultimateFrames.Reset();nativeCasts.Reset();
         client.TerritoryChanged-=TerritoryChanged;
         client.MapIdChanged-=MapChanged;
         mapRecording.Clear();fight.Clear();homeIcon=null;mapTexture=null;mapProjection=null;

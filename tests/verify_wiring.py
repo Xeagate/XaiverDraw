@@ -11,7 +11,7 @@ for token in ['IDalamudPlugin', 'commands.AddHandler("/xaiverdraw"', 'commands.R
               'npc.IsCasting','npc.CastActionId','npc.CastActionType','client.IsPvP',
               'ConditionFlag.BetweenAreas','if(!window) {preview=false;manualWorld=false;}', 'observation.Update(active && window && record', 'Arena.ManualFrame(', 'mapView.Screen(', 'DrawRules()', 'DrawManual()', 'DrawObservations()', 'Populate(o.Territory,o.Action)']:
     assert token in s, token
-for token in ['UseAction(', 'ExecuteCommand(', 'SendPacket(', 'ActionManager.', 'HttpClient','Task.Run(', 'unsafe', 'Hook<']:
+for token in ['UseAction(', 'ExecuteCommand(', 'SendPacket(', 'ActionManager.', 'HttpClient','Task.Run(', 'Hook<']:
     assert token not in s, token
 for tab in ["模組 Modules","快速繪圖 Quick Draw","即時戰場 Live Map","戰鬥記錄 Fight Log","圖形資料庫 Library"]:
     assert tab in s,tab
@@ -35,7 +35,7 @@ assert 'OpenPopup("設定")' not in s and 'BeginPopupModal("設定")' not in s a
 assert s.count("DrawHelp();")==1
 assert "ImGui.SetWindowFontScale(ReadingLayout.Scale(config.ReadingScale))" in s
 assert "MatchChildReadingScale()" in s and "ReadingLayout.ChildScale(workspaceFontSize,ImGui.GetFontSize())" in s
-assert "ReadingLayout.CardColumns(" in s and "ReadingLayout.Split(" in s and "ReadingLayout.LogTableWidth(" in s
+assert "ReadingLayout.Split(" in s and "ReadingLayout.LogTableWidth(" in s
 assert "ImGui.GetFrameHeight()" in s and "dl.AddText(ImGui.GetFont(),ImGui.GetFontSize()" in s
 assert "ImGui.SmallButton(" not in s and "FontGlobalScale" not in s and "SetGlobalFontScale" not in s
 assert "config.ReadingScale=ReadingLayout.Scale(scale);Save()" in s
@@ -43,5 +43,12 @@ assert "Independent map-only enumeration" in s and "obj is IPlayerCharacter" in 
 assert 'ActorKind.OtherPlayer,$"附近玩家' in s and "ActorKind.FriendlyNpc" in s
 assert "MapRecording.Visible(marker,showParty,showHostile,showNearbyPlayers,showFriendlyNpc,showDead)" in s
 assert "mapView.Fit(markers.Where(MapMarkerVisible),size)" in s
-assert "member.Name" not in s and "ContentId" not in s and "obj.Name" not in s
+assert s.count("unsafe ")==1 and "unsafe NativeCastGeometry? ReadTypedNativeCast" in s
+assert "chr->GetCastInfo()" in s and "chr->CastRotation" in s and "native->TargetId" in s
+assert "native->TargetLocation" not in s and "nativeCasts.Invalidate(snapshot)" in s
+assert "nativeActions.Contains(snapshot.Action)" in s and "nativeCasts.BeginFrame(needsNative" in s
+assert "member.Name" not in s and "ContentId" not in s and s.count("obj.Name.TextValue")==1
+assert "MapNpcAlias(npc,ActorKind.Hostile)" in s and "if(obj is IPlayerCharacter)return MapNpcLabels.Get" in s
+home=s.split("void DrawHome()",1)[1].split("void DrawActorPanel()",1)[0]
+assert "BeginChild(" not in home and "MatchChildReadingScale" not in home and "TextWrapped(entry.detail)" in home
 print('PASS actual entry-point wiring, module gates, observed map/fight source and anonymized local export boundary')

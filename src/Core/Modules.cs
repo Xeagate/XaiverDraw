@@ -98,6 +98,9 @@ public sealed class RuleFrames
                 position=p;direction=f;break;
             case Anchor.Fixed:position=new(r.FixedX,r.FixedY,r.FixedZ);direction=0;break;
             case Anchor.Caster:break;
+            case Anchor.NativeSelfCast:
+            case Anchor.NativeObservedTarget:
+                return c.NativeGeometry?.TryAnchor(r,c,out position,out direction)==true;
             default:return false;
         }
         direction+=r.Heading*MathF.PI/180;
