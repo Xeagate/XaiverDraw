@@ -41,7 +41,7 @@ assert s.index('ImGui.BeginTabItem("圖形資料庫###library"') < s.index('ImGu
 assert 'nav=WorkspaceNavigation.Settings;toRules=false;' in s
 assert "navigation.SettingsOpen" not in s and "CloseSettingsPage(" not in s
 assert 'OpenPopup("設定")' not in s and 'BeginPopupModal("設定")' not in s and 'OpenPopup("首頁設定")' not in s and 'BeginPopupModal("首頁設定")' not in s
-assert s.count("DrawHelp(active);")==1
+assert s.count("DrawHelp(active,actors.Count);")==1
 assert "ImGui.SetWindowFontScale(ReadingLayout.Scale(config.ReadingScale))" in s
 assert "MatchChildReadingScale()" in s and "ReadingLayout.ChildScale(workspaceFontSize,ImGui.GetFontSize())" in s
 assert "ReadingLayout.Split(" in s and "ReadingLayout.LogTableWidth(" in s
@@ -62,9 +62,13 @@ assert "livePlayerNames.Clear()" in s
 assert "visibleMarkers,actors,ruleLines" in s and "ReplayEditing.Preview(mapRecording.Frames,replayIndex,replayDraft)" in s
 assert "ReplayEditing.CopyForSave(r,config.Rules)" in s
 assert "MapNpcAlias(npc,ActorKind.Hostile)" in s and "if(obj is IPlayerCharacter)return MapNpcLabels.Get" in s
-home=s.split("void DrawHome(bool active)",1)[1].split("void DrawActorPanel()",1)[0]
-assert "BeginChild(" not in home and "MatchChildReadingScale" not in home and "entry.Detail" in home and "home-glass-cards" in home and "DrawWorkspaceCard(entry.Title,entry.Detail,entry.Destination)" in home and "HomeCardLayout.Columns(" in home and "ImGui.Button("##glass-card",cardSize)" in home and "WorkspaceCardIcons.Draw(" in home and "HomeCardLayout.Wrap(" in home
-assert "HomeCardLayout.TitleFont(font)" in home and "HomeCardLayout.DetailFont(font)" in home and "TextWidth(text,detailFont)" in home and "dl.AddText(ImGui.GetFont(),titleFont" in home and "dl.AddText(ImGui.GetFont(),detailFont" in home
+home=s.split("void DrawHome(bool active)",1)[1].split("static uint MapActorColor",1)[0]
+assert "BeginChild(" not in home and "BeginTable(" not in home and "HomeCardLayout.Columns(" not in home
+assert "WorkspaceDashboard.Shortcuts" in home and "DrawWorkspaceCard(entry.Title,entry.Detail,entry.Destination)" in home
+assert 'ImGui.Button("##home-row",new Vector2(layout.Width,layout.Height))' in home and "WorkspaceCardIcons.Draw(" in home
+assert 'HomeOverviewLayout.Measure(' in home and 'layout.Left' in home and 'layout.ChevronX' in home
+assert "HomeCardLayout.Wrap(" in home and "layout.TitleFont" in home and "layout.DetailFont" in home
+assert "config.Enabled=" not in home and "Save()" not in home and "config.Rules.Add" not in home
 print('PASS actual entry-point wiring, module gates, observed map/fight source and anonymized local export boundary')
 assert 'static unsafe UcobEventSample? ReadUcobEvent' in s
 body=s.split('static unsafe UcobEventSample? ReadUcobEvent',1)[1].split('static string PlayerAlias',1)[0]
@@ -155,20 +159,25 @@ assert 'config.Enabled=' not in phase_ui and 'config.Rules' not in phase_ui
 assert 'config.BmrReferenceEnabled=bmrEnabled;Save()' in phase_ui
 print('PASS actual module entry phase/individual/shared controls and unchanged persisted selection lists')
 
-header=s.split('void DrawBrandHeader()',1)[1].split('bool DashboardInDuty()',1)[0]
+header=s.split('void DrawBrandHero()',1)[1].split('void DrawGlobalSwitch',1)[0]
 assert 'homeIcon is {} icon&&icon.TryGetWrap' in header and 'typeof(Plugin).Assembly.GetName().Version' in header
-assert 'DrawBrandHeader();' in s and 'Xaiver Draw' in header and 'Xaiver｜Maintained by Xiaoye' in header
+assert 'DrawBrandHero();' in home and 'Xaiver Draw' in header and 'Xaiver｜Maintained by Xiaoye' in header
+assert 'HomeOverviewLayout.Logo' in header and 'HomeOverviewLayout.Center' in header and 'CenteredHomeText(' in header
+assert 'https://github.com/Xeagate/XaiverDraw' in header and 'ImGui.SetClipboardText(' in header
+top=s.split('DrawGlassSurface.Draw(glass);',1)[1].split('if(ImGui.BeginTabBar("工作台"',1)[0]
+assert 'DrawBrand' not in top and 'ImGui.Text' not in top and 'ImGui.Checkbox' not in top
 assert 'WorkspaceDashboard.Summarize(ultimate,config.Enabled,config.EnabledUltimateDuties,UltimateSelection)' in s
 assert 'RulesAllowedBySwitches' in s and '仍需實際觀察條件' in s and 'DrawModuleSelectionStatus();' in s
-assert 'WorkspaceDashboard.Shortcuts' in home and 'WorkspaceDashboard.FightRecord(' in home and 'WorkspaceDashboard.MapRecord(' in home
-assert s.count('WorkspaceDashboard.FightRecord(')==2 and s.count('DrawModuleSelectionStatus();')==3
+assert 'WorkspaceDashboard.Shortcuts' in home and 'DrawBrandHero();' in home
+assert s.count('WorkspaceDashboard.FightRecord(')==2 and s.count('DrawModuleSelectionStatus();')==2
+assert s.count('DrawGlobalSwitch(active,observedNpcCount);')==2 and s.count('config.Enabled=enabled;Save();')==1
 assert '圖形資料庫###library' in s and '設定與說明###settings' in s
-print('PASS native branded header, real status, coherent shortcuts and Traditional Chinese navigation')
+print('PASS first native tabs, centered large own brand, single-column compact cards, real status moved and no navigation-side selection')
 
 assert 'config.UltimateColors=UltimateVisualStyle.Normalize(ultimate,config.UltimateColors)' in s
 assert 'UltimateVisualStyle.Tint(r,config.UltimateColors)' in s
 assert all(x in s for x in ['hazardRules,hazardSamples,config.UltimateColors','objectiveRules,hazardSamples,config.UltimateColors','positionRules,hazardSamples,config.UltimateColors','extraRules,extraCasts,extraParty,local?.GameObjectId??0,config.UltimateColors'])
-style_ui=s.split('void DrawUltimateVisualStyle(',1)[1].split('void DrawModules()',1)[0]
+style_ui=s.split('void DrawUltimateVisualStyle(',1)[1].split('void DrawModules(bool active',1)[0]
 assert 'ImGui.ColorEdit4(' in style_ui and 'config.UltimateColors[key]=ImGui.ColorConvertFloat4ToU32(tint)' in style_ui and 'config.UltimateColors.Remove(key)' in style_ui
 assert 'UltimateVisualStyle.Preview(ultimate,territory,key,config.UltimateColors)' in style_ui and 'UltimateVisualStyle.Fit(' in style_ui
 assert 'ImGui.GetWindowDrawList()' in style_ui and 'ImGui.Dummy(size)' in style_ui

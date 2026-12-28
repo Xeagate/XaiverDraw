@@ -248,4 +248,5 @@ BmrReferenceTests.Run(Check);
 SplatoonLayoutTests.Run(Check);
 ReplayEditingTests.Run(Check);
 HomeCardTests.Run(Check);
+HomeOverviewTests.Run(Check);
 Console.WriteLine($"{passed} PASS");

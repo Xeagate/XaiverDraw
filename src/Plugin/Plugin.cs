@@ -511,16 +511,11 @@ public sealed class Plugin : IDalamudPlugin
         {
             ImGui.SetWindowFontScale(ReadingLayout.Scale(config.ReadingScale));workspaceFontSize=ImGui.GetFontSize();
             DrawGlassSurface.Draw(glass);
-            DrawBrandHeader();
-            ImGui.TextWrapped("僅視覺預覽，不是正式傷害判定；無自動操作。");
-            bool enabled=config.Enabled;
-            if(ImGui.Checkbox("啟用讀條規則",ref enabled)){config.Enabled=enabled;Save();}
-            FlowNext(); ImGui.Text(active?$"區域 ID：{client.TerritoryType}　敵方 NPC：{actors.Count}":"未連線／轉區：離線設計預覽");
-            ImGui.Separator();
+            // The native tabs are the first content; no brand/status block above them.
             if(ImGui.BeginTabBar("工作台",ImGuiTabBarFlags.FittingPolicyScroll))
             {
                 if(ImGui.BeginTabItem("首頁###home",nav==0?ImGuiTabItemFlags.SetSelected:ImGuiTabItemFlags.None)){navigation.VisitWorkspace(0);if(nav==0)nav=-1; DrawHome(active);ImGui.EndTabItem();}
-                if(ImGui.BeginTabItem("模組###modules",nav==1?ImGuiTabItemFlags.SetSelected:ImGuiTabItemFlags.None)) { navigation.VisitWorkspace(1);if(nav==1)nav=-1;DrawModules(); ImGui.EndTabItem(); }
+                if(ImGui.BeginTabItem("模組###modules",nav==1?ImGuiTabItemFlags.SetSelected:ImGuiTabItemFlags.None)) { navigation.VisitWorkspace(1);if(nav==1)nav=-1;DrawModules(active,actors.Count); ImGui.EndTabItem(); }
                 if(ImGui.BeginTabItem("快速繪圖###quick",(toRules||nav==2)?ImGuiTabItemFlags.SetSelected:ImGuiTabItemFlags.None))
                 {
                     navigation.VisitWorkspace(2);toRules=false;if(nav==2)nav=-1;
@@ -550,7 +545,7 @@ public sealed class Plugin : IDalamudPlugin
                 if(ImGui.BeginTabItem("戰鬥記錄###log",nav==3?ImGuiTabItemFlags.SetSelected:ImGuiTabItemFlags.None)) {navigation.VisitWorkspace(3);if(nav==3)nav=-1;DrawFightLog(active); ImGui.EndTabItem(); }
                 if(ImGui.BeginTabItem("圖形資料庫###library",nav==5?ImGuiTabItemFlags.SetSelected:ImGuiTabItemFlags.None)) {navigation.VisitWorkspace(5);if(nav==5)nav=-1;DrawObservedLibrary(); DrawLibrary(); ImGui.EndTabItem(); }
                 if(ImGui.BeginTabItem("設定與說明###settings",nav==WorkspaceNavigation.Settings?ImGuiTabItemFlags.SetSelected:ImGuiTabItemFlags.None))
-                {navigation.VisitWorkspace(WorkspaceNavigation.Settings);if(nav==WorkspaceNavigation.Settings)nav=-1;DrawHelp(active);ImGui.EndTabItem();}
+                {navigation.VisitWorkspace(WorkspaceNavigation.Settings);if(nav==WorkspaceNavigation.Settings)nav=-1;DrawHelp(active,actors.Count);ImGui.EndTabItem();}
                 ImGui.EndTabBar();
             }
             if(!string.IsNullOrEmpty(message)){ImGui.Separator();ColoredWrap(Palette.Color(Palette.Warning),message);}
@@ -800,20 +795,50 @@ public sealed class Plugin : IDalamudPlugin
         if(!string.IsNullOrWhiteSpace(description)){ImGui.PushStyleColor(ImGuiCol.Text,Palette.Color(Palette.Muted));ImGui.TextWrapped(description);ImGui.PopStyleColor();}
         ImGui.Separator();
     }
-    void DrawBrandHeader()
+    void CenteredHomeText(string text,float scale,uint ink)
     {
-        // Original Xaiver icon embedded in our plugin, never a third-party asset.
-        float size=Math.Clamp(ImGui.GetFontSize()*3f,40,72);
-        if(homeIcon is {} icon&&icon.TryGetWrap(out var wrap,out _))
+        float font=ImGui.GetFontSize(),target=font*scale;
+        float width=ImGui.GetContentRegionAvail().X,originalX=ImGui.GetCursorPosX();
+        float TextWidth(string t)=>ImGui.CalcTextSize(t).X*scale;
+        foreach(var line in HomeCardLayout.Wrap(text,Math.Max(1,width),TextWidth))
         {
-            ImGui.Image(wrap.Handle,new Vector2(size,size));
-            if(ImGui.GetContentRegionAvail().X>size+ImGui.GetFontSize()*13)FlowNext(12);
+            ImGui.SetCursorPosX(originalX+HomeOverviewLayout.Center(width,TextWidth(line)));
+            var pos=ImGui.GetCursorScreenPos();
+            ImGui.GetWindowDrawList().AddText(ImGui.GetFont(),target,pos,ink,line);
+            ImGui.Dummy(new Vector2(Math.Min(width,TextWidth(line)),target*1.12f));
+            ImGui.SetCursorPosX(originalX);
         }
-        ImGui.BeginGroup();
-        ImGui.TextColored(Palette.Color(Palette.Accent),"Xaiver Draw");
-        ImGui.TextWrapped($"v{typeof(Plugin).Assembly.GetName().Version}｜機制視覺化工作台");
-        ImGui.TextWrapped("Xaiver｜Maintained by Xiaoye");
-        ImGui.EndGroup();
+    }
+    void DrawBrandHero()
+    {
+        // Only our own original embedded Xaiver logo, at the center of the home page.
+        float width=ImGui.GetContentRegionAvail().X,originalX=ImGui.GetCursorPosX();
+        float size=HomeOverviewLayout.Logo(width,ImGui.GetFontSize());
+        if(size>0&&homeIcon is {} icon&&icon.TryGetWrap(out var wrap,out _))
+        {
+            ImGui.SetCursorPosX(originalX+HomeOverviewLayout.Center(width,size));
+            ImGui.Image(wrap.Handle,new Vector2(size,size));ImGui.SetCursorPosX(originalX);
+        }
+        CenteredHomeText("Xaiver Draw",1.45f,Palette.Packed(Palette.Accent));
+        CenteredHomeText("本機機制視覺化與自訂繪圖",1,Palette.Packed(Palette.Text));
+        CenteredHomeText($"v{typeof(Plugin).Assembly.GetName().Version}｜Xaiver｜Maintained by Xiaoye",1,Palette.Packed(Palette.Muted));
+        const string fullLink="GitHub 專案網址（複製）";
+        float padding=2*ImGui.GetStyle().FramePadding.X;
+        string link=ImGui.CalcTextSize(fullLink).X+padding<=width?fullLink:"GitHub";
+        float buttonWidth=ImGui.CalcTextSize(link).X+padding;
+        if(buttonWidth<=width)
+        {
+            ImGui.SetCursorPosX(originalX+HomeOverviewLayout.Center(width,buttonWidth));
+            if(ImGui.Button(link,new Vector2(buttonWidth,0)))ImGui.SetClipboardText("https://github.com/Xeagate/XaiverDraw");
+            ImGui.SetCursorPosX(originalX);
+        }
+    }
+    void DrawGlobalSwitch(bool active,int observedNpcCount)
+    {
+        bool enabled=config.Enabled;
+        if(ImGui.Checkbox("啟用讀條規則",ref enabled)){config.Enabled=enabled;Save();}
+        FlowNext();ImGui.TextWrapped(active?$"目前區域 ID：{client.TerritoryType}｜敵方 NPC：{observedNpcCount}":"未連線／轉區：離線設計預覽");
+        ImGui.TextWrapped("僅視覺預覽，不是正式傷害判定；無自動操作。");
     }
     bool DashboardInDuty()=>condition[ConditionFlag.BoundByDuty]||condition[ConditionFlag.BoundByDuty56]||condition[ConditionFlag.BoundByDuty95];
     ModuleSelectionStatus DashboardModules()=>WorkspaceDashboard.Summarize(ultimate,config.Enabled,config.EnabledUltimateDuties,UltimateSelection);
@@ -826,77 +851,65 @@ public sealed class Plugin : IDalamudPlugin
     }
     void DrawHome(bool active)
     {
-        Section("工作區");
-        var shortcuts=WorkspaceDashboard.Shortcuts;
-        int cols=HomeCardLayout.Columns(ImGui.GetContentRegionAvail().X,HomeCardLayout.DetailFont(ImGui.GetFontSize()));
-        if(ImGui.BeginTable("home-glass-cards",cols,ImGuiTableFlags.SizingStretchSame))
+        // Compact home metrics are local to this tab; other workspaces retain existing theme spacing.
+        ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing,new Vector2(7,4));
+        try
         {
-            foreach(var entry in shortcuts)
+            DrawBrandHero();
+            ImGui.Spacing();
+            foreach(var entry in WorkspaceDashboard.Shortcuts)
             {
-                ImGui.TableNextColumn();ImGui.PushID(entry.Destination);
+                ImGui.PushID(entry.Destination);
                 if(DrawWorkspaceCard(entry.Title,entry.Detail,entry.Destination))
                 {if(entry.Destination==6)OpenSettingsPage();else nav=entry.Destination;}
-                ImGui.Spacing();ImGui.PopID();
+                ImGui.PopID();
             }
-            ImGui.EndTable();
+            ImGui.Spacing();
+            var summary=DashboardModules();
+            CenteredHomeText($"全域讀條：{(config.Enabled?"啟用":"停用")}｜已選 {summary.RulesSelected}/{summary.RulesTotal}｜{(active?$"區域 {client.TerritoryType}":"等待遊戲資料")}",1,Palette.Packed(Palette.Muted));
+            CenteredHomeText("內建機制非完整覆蓋；詳細狀態與全域開關請見設定。",1,Palette.Packed(Palette.Muted));
         }
-        Section("本機狀態");
-        ImGui.TextWrapped($"全域讀條：{(config.Enabled?"啟用":"停用")}｜{(active?$"目前區域 {client.TerritoryType}":"等待遊戲資料")}");
-        DrawModuleSelectionStatus();
-        ImGui.TextWrapped($"自訂規則 {config.Rules.Count}｜手動圖形 {config.Manual.Count}");
-        ImGui.TextWrapped($"戰鬥記錄：{WorkspaceDashboard.FightRecord(fightEnabled,fightPaused,dutyOnly,active,DashboardInDuty())}｜段落 {fight.Pulls.Count}｜事件 {fight.Events.Count}");
-        ImGui.TextWrapped($"地圖：{WorkspaceDashboard.MapRecord(mapCapture,replay,active)}｜錄製 {mapRecording.Frames.Count} 幀");
-        ImGui.TextWrapped($"外觀：{glass.Name}｜文字 {config.ReadingScale:F2}×；BMR 參考僅依實際相容資料顯示。");
-        Section("內建機制覆蓋");
-        ImGui.TextWrapped("目前只有已驗證來源的 62 個視覺條目（61 個獨立規則、1 個定位標記），非七絕全機制。缺項不以假開關補數。");
+        finally{ImGui.PopStyleVar();}
+        // No fixed-height child: the original native window scrolls naturally at larger DPI and smaller heights.
     }
     bool DrawWorkspaceCard(string title,string detail,int destination)
     {
-        float font=ImGui.GetFontSize(),detailFont=HomeCardLayout.DetailFont(font),titleFont=HomeCardLayout.TitleFont(font);
-        float lineHeight=Math.Max(detailFont*1.18f,ImGui.GetTextLineHeightWithSpacing()*detailFont/font);
-        float TextWidth(string text,float size)=>ImGui.CalcTextSize(text).X*size/font;
-        var initial=HomeCardLayout.Measure(ImGui.GetContentRegionAvail().X,detailFont);
-        var lines=HomeCardLayout.Wrap(detail,initial.DetailWidth,text=>TextWidth(text,detailFont));
-        var layout=HomeCardLayout.Measure(initial.Width,detailFont,lines.Count,lineHeight);
-        var cardSize=new Vector2(layout.Width,layout.Height);
-        // Hidden caption is only the native interaction ID; draw separate text at real font size.
-        // The whole card remains one native button for navigation, focus and click.
-        bool pressed=ImGui.Button("##glass-card",cardSize);
+        float font=ImGui.GetFontSize(),available=ImGui.GetContentRegionAvail().X,originalX=ImGui.GetCursorPosX();
+        float nativeLine=ImGui.GetTextLineHeight();
+        if(available<=0)return false;
+        var initial=HomeOverviewLayout.Measure(available,font,nativeLine:nativeLine);
+        float TextWidth(string text,float target)=>ImGui.CalcTextSize(text).X*target/font;
+        var titleLines=HomeCardLayout.Wrap(title,initial.TextWidth,t=>TextWidth(t,initial.TitleFont));
+        var detailLines=HomeCardLayout.Wrap(detail,initial.TextWidth,t=>TextWidth(t,initial.DetailFont));
+        var layout=HomeOverviewLayout.Measure(available,font,titleLines.Count,detailLines.Count,nativeLine);
+        ImGui.SetCursorPosX(originalX+layout.Left);
+        bool pressed=ImGui.Button("##home-row",new Vector2(layout.Width,layout.Height));
         var a=ImGui.GetItemRectMin();var b=ImGui.GetItemRectMax();
         var dl=ImGui.GetWindowDrawList();var p=Palette;
-        float inset=Math.Max(2,detailFont*.16f);
-        var tileOrigin=layout.Stacked?a+new Vector2(Math.Max(0,(layout.Width-layout.Square)/2),0):a;
-        float tileSize=Math.Min(layout.Square,layout.Width);
-        var tileA=tileOrigin+new Vector2(inset);var tileB=tileOrigin+new Vector2(tileSize-inset,layout.Square-inset);
-        if(tileB.X>tileA.X&&tileB.Y>tileA.Y)
+        dl.PushClipRect(a,b,true);
+        try
         {
-            dl.PushClipRect(a,b,true);
-            try
+            if(layout.ShowGlyphs)
             {
-                dl.AddRectFilled(tileA,tileB,p.Packed(p.Selected),7);
-                dl.AddRect(tileA,tileB,p.Packed(p.Border),7,ImDrawFlags.RoundCornersAll,1);
-                float cx=(tileA.X+tileB.X)/2;
-                var titleLines=HomeCardLayout.Wrap(title,Math.Max(1,tileSize-2*inset),text=>TextWidth(text,titleFont));
-                float titleHeight=titleLines.Count*titleFont*1.12f;
-                float ty=tileB.Y-inset-titleHeight;
-                // Reserve a separate icon band above the larger title; their bounds never overlap.
-                float iconBand=Math.Max(0,ty-tileA.Y-inset);
-                if(iconBand>0)
-                    WorkspaceCardIcons.Draw(dl,destination,new Vector2(cx,tileA.Y+iconBand/2),Math.Min(Math.Min(detailFont*2.8f,tileSize*.62f),iconBand*.9f),p.Packed(p.Accent));
-                foreach(var t in titleLines)
-                {
-                    var tw=TextWidth(t,titleFont);
-                    dl.AddText(ImGui.GetFont(),titleFont,new Vector2(cx-tw/2,ty),p.Packed(p.Text),t);ty+=titleFont*1.12f;
-                }
-                var detailOrigin=layout.Stacked?new Vector2(a.X+layout.Padding,a.Y+layout.Square+layout.Gap+layout.Padding):
-                    new Vector2(a.X+layout.Square+layout.Gap+layout.Padding,a.Y+(layout.Height-lines.Count*lineHeight)/2);
-                foreach(var line in lines)
-                {
-                    dl.AddText(ImGui.GetFont(),detailFont,detailOrigin,p.Packed(p.Text),line);detailOrigin.Y+=lineHeight;
-                }
+                var center=a+new Vector2(layout.Padding+layout.IconSize/2,layout.Height/2);
+                WorkspaceCardIcons.Draw(dl,destination,center,layout.IconSize*.88f,p.Packed(p.Accent));
+                var arrow=a+new Vector2(layout.ChevronX,layout.Height/2);
+                float half=font*.25f;
+                dl.AddLine(arrow+new Vector2(-half,-half*1.45f),arrow+new Vector2(half,0),p.Packed(p.Muted),Math.Max(1.5f,font*.1f));
+                dl.AddLine(arrow+new Vector2(half,0),arrow+new Vector2(-half,half*1.45f),p.Packed(p.Muted),Math.Max(1.5f,font*.1f));
             }
-            finally{dl.PopClipRect();}
+            var textPos=a+new Vector2(layout.TextX,layout.TextTop);
+            foreach(var line in titleLines)
+            {
+                dl.AddText(ImGui.GetFont(),layout.TitleFont,textPos,p.Packed(p.Text),line);textPos.Y+=layout.TitleLine;
+            }
+            foreach(var line in detailLines)
+            {
+                dl.AddText(ImGui.GetFont(),layout.DetailFont,textPos,p.Packed(p.Muted),line);textPos.Y+=layout.DetailLine;
+            }
         }
+        finally{dl.PopClipRect();}
+        ImGui.SetCursorPosX(originalX);
         return pressed;
     }
     static uint MapActorColor(MapActor actor)=>actor.Dead?0xFF909090:actor.Kind switch
@@ -1228,8 +1241,9 @@ public sealed class Plugin : IDalamudPlugin
         }
         finally{dl.PopClipRect();}
     }
-    void DrawModules()
+    void DrawModules(bool active,int observedNpcCount)
     {
+        DrawGlobalSwitch(active,observedNpcCount);
         Section("內建絕本｜7 場");
         DrawModuleSelectionStatus();
         ImGui.TextWrapped("47 個讀條幾何、4 個已生成地面危害、8 個狀態／首段散開／共用讀條、2 個中立物件輪廓及 1 個定位標記。副本總開關、全域讀條與個別規則都需啟用。階段是來源分組，可以批次選擇，不是實際階段偵測。共用項目獨立選擇，不會跟著任一階段開關變動。");
@@ -1412,12 +1426,17 @@ public sealed class Plugin : IDalamudPlugin
             Save();message="已匯入停用的自訂模組，請逐項確認規則後再啟用。";
         }
     }
-    void DrawHelp(bool active)
+    void DrawHelp(bool active,int observedNpcCount)
     {
         Section("目前設定狀態");
-        ImGui.TextWrapped($"全域讀條：{(config.Enabled?"啟用":"停用")}｜目前資料：{(active?"已連線":"等待遊戲資料")}");
+        DrawGlobalSwitch(active,observedNpcCount);
         DrawModuleSelectionStatus();
+        ImGui.TextWrapped($"自訂規則 {config.Rules.Count}｜手動圖形 {config.Manual.Count}");
+        ImGui.TextWrapped($"戰鬥記錄：{WorkspaceDashboard.FightRecord(fightEnabled,fightPaused,dutyOnly,active,DashboardInDuty())}｜段落 {fight.Pulls.Count}｜事件 {fight.Events.Count}");
+        ImGui.TextWrapped($"地圖：{WorkspaceDashboard.MapRecord(mapCapture,replay,active)}｜錄製 {mapRecording.Frames.Count} 幀");
+        ImGui.TextWrapped($"外觀：{glass.Name}｜文字 {config.ReadingScale:F2}×");
         ImGui.TextWrapped($"BMR 參考開關：{(config.BmrReferenceEnabled?"啟用":"停用")}｜{bmrReferenceStatus}");
+        ImGui.TextWrapped("目前只有已驗證來源的 62 個視覺條目（61 個獨立規則、1 個定位標記），非七絕全機制。缺項不以假開關補數。");
         Section("外觀","主題只套用在 Xaiver Draw 視窗");
         ImGui.TextWrapped("液態玻璃・主題配色");
         if(ImGui.RadioButton("夜幕",!config.GlassDay)){config.GlassDay=false;Save();}FlowNext();
