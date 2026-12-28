@@ -1,0 +1,48 @@
+name: Validate Draw 0.1.19 candidate
+on:
+  push:
+    branches: [preview/workspace-019-ci]
+permissions:
+  contents: read
+jobs:
+  Validate:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: 'cfbbef14bee93829896e06a3358b9c36caf27da7'
+      - name: Verify exact candidate checkout
+        run: |
+          if ((git rev-parse HEAD) -ne 'cfbbef14bee93829896e06a3358b9c36caf27da7') { throw 'Wrong source commit' }
+          if ((git rev-parse 'HEAD^{tree}') -ne '24d74a3dd8fcdfa0e40162e44e6e78d7908b139f') { throw 'Wrong source tree' }
+          git log -1 --oneline
+          git rev-parse 'HEAD^{tree}'
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+      - name: Core tests
+        run: dotnet run --project tests/Draw.Tests.csproj -c Release
+      - name: Wiring audit
+        run: python -X utf8 tests/verify_wiring.py
+      - name: Original evidence regression
+        run: |
+          dotnet run --project tools/UltimatePackTests/UltimatePack.Tests.csproj -c Release -- src/Core/UltimatePack
+          python -X utf8 src/Core/UltimatePack/tests/verify_evidence.py
+      - name: API15 references
+        run: |
+          Invoke-WebRequest -Uri https://goatcorp.github.io/dalamud-distrib/latest.zip -OutFile latest.zip
+          Expand-Archive -Force latest.zip -DestinationPath "$env:AppData\XIVLauncher\addon\Hooks\dev"
+      - name: Build candidate
+        run: dotnet build src/Plugin/XaiverDraw.csproj -c Release
+      - name: Verify actual package
+        run: |
+          python -X utf8 tests/verify_package.py src/Plugin/bin/Release/XaiverDraw/latest.zip
+          Get-FileHash src/Plugin/bin/Release/XaiverDraw/latest.zip -Algorithm SHA256 | Format-List
+          python -X utf8 -c "import pathlib, zipfile; p=pathlib.Path('docs/ucob-spawned-objects-039-evidence.md'); z=zipfile.ZipFile('src/Plugin/bin/Release/XaiverDraw/latest.zip'); assert z.read('UCoB-Spawned-Objects-039-Evidence.md')==p.read_bytes(); print('PASS exact source evidence in candidate package')"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: XaiverDraw-0.1.19-DEV-TEST-NOT-A-RELEASE
+          path: src/Plugin/bin/Release/XaiverDraw/latest.zip
+          if-no-files-found: error
+          retention-days: 7
