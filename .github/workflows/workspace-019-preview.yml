@@ -8,6 +8,8 @@ jobs:
   Validate:
     runs-on: windows-latest
     steps:
+      - name: Preserve exact source bytes on Windows
+        run: git config --global core.autocrlf false
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
