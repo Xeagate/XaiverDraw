@@ -1,10 +1,10 @@
 [
   {
-    "Author": "Xaiver",
+    "Author": "Xaiver｜Maintained by Xiaoye",
     "Name": "Xaiver Draw",
     "InternalName": "XaiverDraw",
-    "AssemblyVersion": "0.1.18.0",
-    "Description": "絕巴哈新增已生成的巴哈姆特之月 8y 地面輪廓及旋風淺青中心定位；原本本機 NPC 比對與回放微調保留。七絕61個獨立規則，另1定位標記，非完整機制、非安全位置判定。",
+    "AssemblyVersion": "0.1.19.0",
+    "Description": "繁中原創工作台、內建絕本分階段批次及個別機制選擇、共用規則獨立設定；62個已驗證視覺條目可調整RGBA及窗口內預覽。非完整機制、非實際相位或安全判定。",
     "ApplicableVersion": "any",
     "RepoUrl": "https://github.com/Xeagate/XaiverDraw",
     "Tags": [
@@ -16,12 +16,12 @@
     "LoadSync": false,
     "CanUnloadAsync": false,
     "LoadPriority": 0,
-    "IconUrl": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.18.0/icon.png",
+    "IconUrl": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.19.0/icon.png",
     "Punchline": "繁中自訂戰鬥讀條輪廓預覽",
     "AcceptsFeedback": true,
-    "DownloadLinkInstall": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.18.0/XaiverDraw.zip",
-    "DownloadLinkUpdate": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.18.0/XaiverDraw.zip",
-    "LastUpdate": 1798474572,
+    "DownloadLinkInstall": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.19.0/XaiverDraw.zip",
+    "DownloadLinkUpdate": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.19.0/XaiverDraw.zip",
+    "LastUpdate": 1798476986,
     "IsHide": false,
     "IsTestingExclusive": false
   }
