@@ -128,3 +128,10 @@ assert 'npc.ObjectKind!=ObjectKind.BattleNpc' in native_npc and '(ulong)native->
 assert native_npc.count('native->GetNameId()')==2 and not re.search(r'->\w+\s*=(?!=)',native_npc)
 assert 'window&&mapCapture&&!replay' in s and 'nativeNpcActions.Contains(snapshot.Action)' in s
 print('PASS restricted native getter read on observed enemy casts, no write')
+
+assert 'UcobPositionMarks.Active(active&&config.Enabled&&ultimate.Error is null' in s
+assert 'config.EnabledUcobPositionMarks' in s and 'positionRules.Select(m=>m.Oid)' in s and 'Concat(positionLines)' in s
+assert 'UcobPositionMarks.Catalog.Any(h=>h.Oid==oid)' in body
+assert '已生成地面危害｜4 項（共用階段另標）' in s and '已生成物件中心定位｜1 項（非危害範圍）' in s
+assert '不是半徑、危險區、安全點或移動指示' in s
+print('PASS actual spawned Bahamut Moon and Twister position symbol share existing bounded native object proof, distinct default-off selections')

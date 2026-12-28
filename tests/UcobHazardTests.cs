@@ -7,7 +7,7 @@ internal static class UcobHazardTests
         const uint z=733;
         var hazards=UcobHazards.Catalog;
         var keys=hazards.Select(x=>x.Key).ToArray();
-        check(hazards.Count==3&&keys.Distinct().Count()==3,"three distinct event hazards");
+        check(hazards.Count==4&&keys.Distinct().Count()==4,"four distinct event hazards");
         UcobHazard[] Active(bool global,uint zone,bool duty,bool combat,uint[] duties,string[] enabled)=>
             UcobHazards.Active(global,zone,duty,combat,duties,enabled).ToArray();
         check(Active(true,z,true,true,[z],[]).Length==0,"default off");
@@ -16,7 +16,7 @@ internal static class UcobHazardTests
         check(Active(true,z,false,true,[z],keys).Length==0,"not duty");
         check(Active(true,z,true,false,[z],keys).Length==0,"not combat");
         check(Active(true,734,true,true,[z],keys).Length==0,"wrong duty");
-        check(Active(true,z,true,true,[z],keys).Length==3,"all explicit");
+        check(Active(true,z,true,true,[z],keys).Length==4,"all explicit");
         foreach(var rule in hazards)
         {
             var center=new Vector3(2,1,3);
@@ -30,6 +30,7 @@ internal static class UcobHazardTests
             check(Draw(sample with{Territory=734}).Count==0,"wrong zone");
             check(Draw(sample with{Oid=0x1E8910}).Count==0,"unknown OID");
             check(Draw(sample with{Id=0}).Count==0,"invalid identity");
+            check(Draw(sample with{Id=0xE0000000,NativeId=0xE0000000,ReId=0xE0000000}).Count==0,"sentinel identity");
             check(Draw(sample with{NativeId=124}).Count==0,"native ID mismatch");
             check(Draw(sample with{ReId=124}).Count==0,"re-read ID mismatch");
             check(Draw(sample with{NativeOid=0x1E8910}).Count==0,"native OID mismatch");
@@ -47,8 +48,8 @@ internal static class UcobHazardTests
             check(Draw(sample,sample with{ReEventState=7}).Count==0,"duplicate ID is ambiguous");
             check(Draw(sample,sample with{Id=124,NativeId=124,ReId=124}).Count==128,"two exact independent live objects");
         }
-        check(hazards[0].Phases=="P1／P3／P4 共用"&&hazards[1].Phases=="P2／P3 共用"&&hazards[2].Phases=="P3","honest shared phase grouping");
-        check(Enumerable.Range(1,5).Select(i=>UcobHazards.ForPhase($"P{i}").Count()).SequenceEqual([1,1,3,1,0]),"phase UI counts shared rules once per associated phase, without changing runtime gates");
+        check(hazards[0].Phases=="P1／P3／P4 共用"&&hazards[1].Phases=="P2／P3 共用"&&hazards[2].Phases=="P3"&&hazards[3] is {Oid:0x1EA7E5,Radius:8,Phases:"P3"},"honest shared phase grouping and literal Bahamut Moon");
+        check(Enumerable.Range(1,5).Select(i=>UcobHazards.ForPhase($"P{i}").Count()).SequenceEqual([1,1,4,1,0]),"phase UI counts shared rules once per associated phase, without changing runtime gates");
         Console.WriteLine("PASS UCoB actual event hazards, source radius, identity, state, duty and no persistence");
     }
 }

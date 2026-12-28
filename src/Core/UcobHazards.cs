@@ -10,7 +10,7 @@ public sealed record UcobEventSample(uint Territory,ulong Id,uint Oid,bool Event
     ulong NativeId,uint NativeOid,bool NativeEventObject,byte EventState,
     ulong ReId,uint ReOid,bool ReEventObject,Vector3 ReCenter,byte ReEventState,bool NativeStable)
 {
-    public bool ValidFor(uint zone)=>Territory==zone&&Id!=0&&EventObject&&NativeEventObject&&ReEventObject&&NativeStable&&
+    public bool ValidFor(uint zone)=>Territory==zone&&Id is not (0 or 0xE0000000)&&EventObject&&NativeEventObject&&ReEventObject&&NativeStable&&
         NativeId==Id&&ReId==Id&&NativeOid==Oid&&ReOid==Oid&&DrawEngine.IsFinite(Center)&&Center==ReCenter&&
         EventState!=7&&ReEventState==EventState;
 }
@@ -21,7 +21,8 @@ public static class UcobHazards
     public static IReadOnlyList<UcobHazard> Catalog {get;}=Array.AsReadOnly(new UcobHazard[]{
         new(0x1E88FE,"P1／P3／P4 共用","液體地獄（已生成地面危害）",6),
         new(0x1E91C1,"P2／P3 共用","超新星（已生成地面危害）",5),
-        new(0x1E9663,"P3","大地搖撼（已生成地面危害）",4)
+        new(0x1E9663,"P3","大地搖撼（已生成地面危害）",4),
+        new(0x1EA7E5,"P3","第七靈災・巴哈姆特之月（已生成地面危害）",8)
     });
     public static IEnumerable<UcobHazard> ForPhase(string phase)=>Catalog.Where(h=>h.Phases.Split('／').Any(p=>StringComparer.Ordinal.Equals(p.Split(' ')[0],phase)));
     public static IEnumerable<UcobHazard> Active(bool enabled,uint zone,bool inDuty,bool inCombat,IEnumerable<uint> duties,IEnumerable<string> keys)
