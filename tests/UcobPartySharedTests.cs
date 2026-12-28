@@ -24,6 +24,10 @@ internal static class UcobPartySharedTests
         UcobPartyActor[] Change(int i,UcobPartyActor value)=>party.Select((p,j)=>i==j?value:p).ToArray();
         void Radius(IReadOnlyList<StyledSegment> lines,Vector3 center,float radius,string message)=>check(lines.Count==64&&lines.All(l=>Math.Abs(Vector2.Distance(new(l.Segment.A.X,l.Segment.A.Z),new(center.X,center.Z))-radius)<.001f),message);
         Radius(Frame(status,party),party[0].Position,5,"status real radius");
+        const uint tint=0x40224488;
+        var styled=UcobPartyShared.Frame(true,z,[status],[],party,1,new Dictionary<string,uint>{{status.Key,tint}});
+        check(styled.All(l=>l.Color==tint)&&styled.Select(l=>l.Segment).SequenceEqual(Frame(status,party).Select(l=>l.Segment)),"status exact custom RGBA path");
+        check(UcobPartyShared.Frame(true,z,[status],[],party.Take(7).ToArray(),1,new Dictionary<string,uint>{{status.Key,tint}}).Count==0,"style cannot bypass full roster proof");
         Radius(Frame(status,Change(0,party[0] with{Statuses=[valid with{Source=0xE0000000,ReSource=0xE0000000}]})),party[0].Position,5,"known absent-source sentinel");
         foreach(var bad in new[]{
             valid with{Id=467},valid with{ReId=0},valid with{Source=123,ReSource=123},valid with{ReSource=123},
@@ -53,6 +57,8 @@ internal static class UcobPartySharedTests
         var en=Prove(enrage,enrage.CasterOid,target:1,targetCenter:party[0].Position);
         var spread=Frame(enrage,party,[en]);
         check(spread.Count==512,"full eight living 4-yalm first cast spreads");
+        var spreadColored=UcobPartyShared.Frame(true,z,[enrage],[en],party,1,new Dictionary<string,uint>{{enrage.Key,tint}});
+        check(spreadColored.All(l=>l.Color==tint)&&spreadColored.Select(l=>l.Segment).SequenceEqual(spread.Select(l=>l.Segment)),"all actual eight spread shapes recolor only");
         for(int i=0;i<8;i++)Radius(spread.Skip(i*64).Take(64).ToArray(),party[i].Position,4,"exact party-member circle");
         check(Frame(enrage,Change(1,party[1] with{Alive=false}),[en]).Count==0,"dead slot suppresses all");
         check(Frame(enrage,party.Take(7).ToArray(),[en]).Count==0,"missing slot suppresses all");
@@ -70,6 +76,8 @@ internal static class UcobPartySharedTests
             var c=Prove(r,r.CasterOid);
             var lines=Frame(r,[],[c]);
             check(lines.Count==(r.Shape==Shape.Rectangle?4:6),"shared shape actual segments");
+            var custom=UcobPartyShared.Frame(true,z,[r],[c],[],1,new Dictionary<string,uint>{{r.Key,tint}});
+            check(custom.All(l=>l.Color==tint)&&custom.Select(l=>l.Segment).SequenceEqual(lines.Select(l=>l.Segment)),"shared exact native shapes recolor only");
             var vertices=lines.SelectMany(l=>new[]{l.Segment.A,l.Segment.B}).ToArray();
             if(r.Shape==Shape.Rectangle)check(Math.Abs(vertices.Max(v=>v.X)-vertices.Min(v=>v.X)-20)<.001f&&Math.Abs(vertices.Max(v=>v.Z)-110-52)<.001f,"shared actual width and length");
             else check(Math.Abs(vertices.Max(v=>Vector2.Distance(new(v.X,v.Z),new(100,110)))-24.5f)<.001f,"shared actual radius");

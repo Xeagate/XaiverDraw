@@ -27,6 +27,7 @@ public sealed class Config : IPluginConfiguration
     public List<string> EnabledUcobObjectives {get;set;}=[];
     public List<string> EnabledUcobPositionMarks {get;set;}=[];
     public List<string> EnabledUcobPartyShared {get;set;}=[];
+    public Dictionary<string,uint> UltimateColors {get;set;}=new(StringComparer.Ordinal);
     public bool Enabled { get; set; }
     public bool BmrReferenceEnabled {get;set;}
     public List<Rule> Rules { get; set; } = [];
@@ -126,6 +127,7 @@ public sealed class Plugin : IDalamudPlugin
         var oldVersion=config.Version;
         config.Version=2;config.GlassFamily=GlassCatalog.Migrate(config.GlassFamily,config.Theme,savedConfig is null);config.GlassDensity=GlassCatalog.Density(config.GlassDensity);
         glass=GlassCatalog.Resolve(config.GlassFamily,config.GlassDay,config.GlassDensity);config.ReadingScale=ReadingLayout.Scale(config.ReadingScale);
+        config.UltimateColors=UltimateVisualStyle.Normalize(ultimate,config.UltimateColors);
         config.EnabledUltimateDuties=(config.EnabledUltimateDuties??[]).Where(id=>ultimate.Fights.Any(f=>f.Territory==id)).Distinct().ToList();
         config.EnabledUltimateRules=(config.EnabledUltimateRules??[]).Where(key=>ultimate.Fights.SelectMany(f=>f.Rules).Any(r=>UltimateCatalog.Key(r)==key)).Distinct().ToList();
         config.EnabledUcobHazards=(config.EnabledUcobHazards??[]).Where(key=>UcobHazards.Catalog.Any(h=>h.Key==key)).Distinct().ToList();
@@ -196,7 +198,7 @@ public sealed class Plugin : IDalamudPlugin
         mapSourceCount=markers.Count(m=>m.Valid);
         var idle=new List<Cast>();
         var enabledRules=config.Rules.Where(r=>!config.DisabledModules.Contains(new(r.Territory,r.Module))).ToArray();
-        var builtinRules=ultimate.Active(client.TerritoryType,config.Enabled,config.EnabledUltimateDuties,config.EnabledUltimateRules).ToArray();
+        var builtinRules=ultimate.Active(client.TerritoryType,config.Enabled,config.EnabledUltimateDuties,config.EnabledUltimateRules).Select(r=>UltimateVisualStyle.Tint(r,config.UltimateColors)).ToArray();
         bool inDuty=condition[ConditionFlag.BoundByDuty]||condition[ConditionFlag.BoundByDuty56]||condition[ConditionFlag.BoundByDuty95];
         var extraRules=UcobPartyShared.Active(active&&config.Enabled&&ultimate.Error is null,client.TerritoryType,inDuty,
             condition[ConditionFlag.InCombat],config.EnabledUltimateDuties,config.EnabledUcobPartyShared).ToArray();
@@ -262,12 +264,12 @@ public sealed class Plugin : IDalamudPlugin
                 try{if(ReadUcobEvent(ev,client.TerritoryType) is {} sample)hazardSamples.Add(sample);}catch(Exception){}
             }
         }
-        var hazardLines=UcobHazards.Frame(hazardRules.Length>0,client.TerritoryType,hazardRules,hazardSamples);
-        var objectiveLines=UcobObjectives.Frame(objectiveRules.Length>0,client.TerritoryType,objectiveRules,hazardSamples);
-        var positionLines=UcobPositionMarks.Frame(positionRules.Length>0,client.TerritoryType,positionRules,hazardSamples);
+        var hazardLines=UcobHazards.Frame(hazardRules.Length>0,client.TerritoryType,hazardRules,hazardSamples,config.UltimateColors);
+        var objectiveLines=UcobObjectives.Frame(objectiveRules.Length>0,client.TerritoryType,objectiveRules,hazardSamples,config.UltimateColors);
+        var positionLines=UcobPositionMarks.Frame(positionRules.Length>0,client.TerritoryType,positionRules,hazardSamples,config.UltimateColors);
         var extraParty=extraRules.Any(r=>r.Trigger!=UcobTrigger.SharedSelfCast)?
             ReadUcobParty(extraRules.Any(r=>r.Trigger==UcobTrigger.Status),local!.GameObjectId):[];
-        var extraLines=UcobPartyShared.Frame(extraRules.Length>0,client.TerritoryType,extraRules,extraCasts,extraParty,local?.GameObjectId??0);
+        var extraLines=UcobPartyShared.Frame(extraRules.Length>0,client.TerritoryType,extraRules,extraCasts,extraParty,local?.GameObjectId??0,config.UltimateColors);
         IReadOnlyList<StyledSegment> bmrLines=[];
         bmrReferenceStatus=config.BmrReferenceEnabled?"等待絕巴哈進戰及 BMR 資料":"尚未啟用";
         if(BmrReference.Eligible(active,config.Enabled&&config.BmrReferenceEnabled&&config.EnabledUltimateDuties.Contains(BmrReference.Territory),
@@ -509,18 +511,17 @@ public sealed class Plugin : IDalamudPlugin
         {
             ImGui.SetWindowFontScale(ReadingLayout.Scale(config.ReadingScale));workspaceFontSize=ImGui.GetFontSize();
             DrawGlassSurface.Draw(glass);
-            ImGui.TextColored(Palette.Color(Palette.Accent),"XAIVER  /  DRAW");FlowNext();
-            ImGui.TextColored(Palette.Color(Palette.Muted),"機制視覺化工作台");
-            ImGui.TextWrapped("輪廓是自訂預覽，不是正式傷害判定；無自動操作。");
+            DrawBrandHeader();
+            ImGui.TextWrapped("僅視覺預覽，不是正式傷害判定；無自動操作。");
             bool enabled=config.Enabled;
             if(ImGui.Checkbox("啟用讀條規則",ref enabled)){config.Enabled=enabled;Save();}
             FlowNext(); ImGui.Text(active?$"區域 ID：{client.TerritoryType}　敵方 NPC：{actors.Count}":"未連線／轉區：離線設計預覽");
             ImGui.Separator();
             if(ImGui.BeginTabBar("工作台",ImGuiTabBarFlags.FittingPolicyScroll))
             {
-                if(ImGui.BeginTabItem("首頁 Home",nav==0?ImGuiTabItemFlags.SetSelected:ImGuiTabItemFlags.None)){navigation.VisitWorkspace(0);if(nav==0)nav=-1; DrawHome();ImGui.EndTabItem();}
-                if(ImGui.BeginTabItem("模組 Modules",nav==1?ImGuiTabItemFlags.SetSelected:ImGuiTabItemFlags.None)) { navigation.VisitWorkspace(1);if(nav==1)nav=-1;DrawModules(); ImGui.EndTabItem(); }
-                if(ImGui.BeginTabItem("快速繪圖 Quick Draw",(toRules||nav==2)?ImGuiTabItemFlags.SetSelected:ImGuiTabItemFlags.None))
+                if(ImGui.BeginTabItem("首頁###home",nav==0?ImGuiTabItemFlags.SetSelected:ImGuiTabItemFlags.None)){navigation.VisitWorkspace(0);if(nav==0)nav=-1; DrawHome(active);ImGui.EndTabItem();}
+                if(ImGui.BeginTabItem("模組###modules",nav==1?ImGuiTabItemFlags.SetSelected:ImGuiTabItemFlags.None)) { navigation.VisitWorkspace(1);if(nav==1)nav=-1;DrawModules(); ImGui.EndTabItem(); }
+                if(ImGui.BeginTabItem("快速繪圖###quick",(toRules||nav==2)?ImGuiTabItemFlags.SetSelected:ImGuiTabItemFlags.None))
                 {
                     navigation.VisitWorkspace(2);toRules=false;if(nav==2)nav=-1;
                     if(ImGui.RadioButton("讀條規則",!quickManual))quickManual=false;FlowNext();
@@ -529,7 +530,7 @@ public sealed class Plugin : IDalamudPlugin
                     if(quickManual)DrawManual();else DrawRules();
                     ImGui.EndTabItem();
                 }
-                if(ImGui.BeginTabItem("即時戰場 Live Map",nav==4?ImGuiTabItemFlags.SetSelected:ImGuiTabItemFlags.None))
+                if(ImGui.BeginTabItem("即時戰場###map",nav==4?ImGuiTabItemFlags.SetSelected:ImGuiTabItemFlags.None))
                 { navigation.VisitWorkspace(4);if(nav==4)nav=-1;
                     if(ReadingLayout.Split(ImGui.GetContentRegionAvail().X,ImGui.GetFontSize()) && ImGui.BeginTable("live-split",2,ImGuiTableFlags.Resizable))
                     {
@@ -546,10 +547,10 @@ public sealed class Plugin : IDalamudPlugin
                     }
                     ImGui.EndTabItem();
                 }
-                if(ImGui.BeginTabItem("戰鬥記錄 Fight Log",nav==3?ImGuiTabItemFlags.SetSelected:ImGuiTabItemFlags.None)) {navigation.VisitWorkspace(3);if(nav==3)nav=-1;DrawFightLog(); ImGui.EndTabItem(); }
-                if(ImGui.BeginTabItem("圖形資料庫 Library",nav==5?ImGuiTabItemFlags.SetSelected:ImGuiTabItemFlags.None)) {navigation.VisitWorkspace(5);if(nav==5)nav=-1;DrawObservedLibrary(); DrawLibrary(); ImGui.EndTabItem(); }
-                if(ImGui.BeginTabItem("設定與說明",nav==WorkspaceNavigation.Settings?ImGuiTabItemFlags.SetSelected:ImGuiTabItemFlags.None))
-                {navigation.VisitWorkspace(WorkspaceNavigation.Settings);if(nav==WorkspaceNavigation.Settings)nav=-1;DrawHelp();ImGui.EndTabItem();}
+                if(ImGui.BeginTabItem("戰鬥記錄###log",nav==3?ImGuiTabItemFlags.SetSelected:ImGuiTabItemFlags.None)) {navigation.VisitWorkspace(3);if(nav==3)nav=-1;DrawFightLog(active); ImGui.EndTabItem(); }
+                if(ImGui.BeginTabItem("圖形資料庫###library",nav==5?ImGuiTabItemFlags.SetSelected:ImGuiTabItemFlags.None)) {navigation.VisitWorkspace(5);if(nav==5)nav=-1;DrawObservedLibrary(); DrawLibrary(); ImGui.EndTabItem(); }
+                if(ImGui.BeginTabItem("設定與說明###settings",nav==WorkspaceNavigation.Settings?ImGuiTabItemFlags.SetSelected:ImGuiTabItemFlags.None))
+                {navigation.VisitWorkspace(WorkspaceNavigation.Settings);if(nav==WorkspaceNavigation.Settings)nav=-1;DrawHelp(active);ImGui.EndTabItem();}
                 ImGui.EndTabBar();
             }
             if(!string.IsNullOrEmpty(message)){ImGui.Separator();ColoredWrap(Palette.Color(Palette.Warning),message);}
@@ -799,40 +800,55 @@ public sealed class Plugin : IDalamudPlugin
         if(!string.IsNullOrWhiteSpace(description)){ImGui.PushStyleColor(ImGuiCol.Text,Palette.Color(Palette.Muted));ImGui.TextWrapped(description);ImGui.PopStyleColor();}
         ImGui.Separator();
     }
-    void DrawHome()
+    void DrawBrandHeader()
     {
-        Section("Xaiver Draw");
+        // Original Xaiver icon embedded in our plugin, never a third-party asset.
+        float size=Math.Clamp(ImGui.GetFontSize()*3f,40,72);
         if(homeIcon is {} icon&&icon.TryGetWrap(out var wrap,out _))
         {
-            ImGui.Image(wrap.Handle,new Vector2(64,64));FlowNext(22);
+            ImGui.Image(wrap.Handle,new Vector2(size,size));
+            if(ImGui.GetContentRegionAvail().X>size+ImGui.GetFontSize()*13)FlowNext(12);
         }
         ImGui.BeginGroup();
+        ImGui.TextColored(Palette.Color(Palette.Accent),"Xaiver Draw");
         ImGui.TextWrapped($"v{typeof(Plugin).Assembly.GetName().Version}｜機制視覺化工作台");
-        ImGui.TextWrapped($"主題：{Palette.Name}");
-        ImGui.TextWrapped("本機觀察與自訂機制預覽");
+        ImGui.TextWrapped("Xaiver｜Maintained by Xiaoye");
         ImGui.EndGroup();
+    }
+    bool DashboardInDuty()=>condition[ConditionFlag.BoundByDuty]||condition[ConditionFlag.BoundByDuty56]||condition[ConditionFlag.BoundByDuty95];
+    ModuleSelectionStatus DashboardModules()=>WorkspaceDashboard.Summarize(ultimate,config.Enabled,config.EnabledUltimateDuties,UltimateSelection);
+    void DrawModuleSelectionStatus()
+    {
+        var status=DashboardModules();
+        if(status.CatalogAvailable)
+            ImGui.TextWrapped($"副本總開關 {status.DutiesSelected}/{status.DutiesTotal}｜規則已選 {status.RulesSelected}/{status.RulesTotal}｜通過設定開關 {status.RulesAllowedBySwitches}（仍需實際觀察條件）");
+        else ColoredWrap(Palette.Color(Palette.Warning),"內建資料包檢查失敗，所有內建機制停用。");
+    }
+    void DrawHome(bool active)
+    {
         Section("工作區");
-        (string title,string detail,int dest)[] shortcuts=[
-            ("模組","依絕本與階段查看機制，管理自訂繪圖規則。",1),
-            ("快速繪圖","新增讀條觸發規則，或繪製並預覽自訂圖形。",2),
-            ("戰鬥記錄","查看本機戰鬥事件、搜尋篩選及匯出記錄。",3),
-            ("即時戰場","查看場地、角色與讀條，並回放微調繪圖。",4),
-            ("資料庫","查閱觀察技能、機制圖形範本及分享碼。",5),
-            ("設定","選擇主題配色、玻璃質感與閱讀顯示設定。",6)];
+        var shortcuts=WorkspaceDashboard.Shortcuts;
         int cols=HomeCardLayout.Columns(ImGui.GetContentRegionAvail().X,HomeCardLayout.DetailFont(ImGui.GetFontSize()));
         if(ImGui.BeginTable("home-glass-cards",cols,ImGuiTableFlags.SizingStretchSame))
         {
             foreach(var entry in shortcuts)
             {
-                ImGui.TableNextColumn();ImGui.PushID(entry.dest);
-                if(DrawWorkspaceCard(entry.title,entry.detail,entry.dest))
-                {if(entry.dest==6)OpenSettingsPage();else nav=entry.dest;}
+                ImGui.TableNextColumn();ImGui.PushID(entry.Destination);
+                if(DrawWorkspaceCard(entry.Title,entry.Detail,entry.Destination))
+                {if(entry.Destination==6)OpenSettingsPage();else nav=entry.Destination;}
                 ImGui.Spacing();ImGui.PopID();
             }
             ImGui.EndTable();
         }
         Section("本機狀態");
-        ImGui.TextWrapped($"自訂規則 {config.Rules.Count}　｜　戰鬥事件 {fight.Events.Count}　｜　錄製地圖 {mapRecording.Frames.Count} 幀");
+        ImGui.TextWrapped($"全域讀條：{(config.Enabled?"啟用":"停用")}｜{(active?$"目前區域 {client.TerritoryType}":"等待遊戲資料")}");
+        DrawModuleSelectionStatus();
+        ImGui.TextWrapped($"自訂規則 {config.Rules.Count}｜手動圖形 {config.Manual.Count}");
+        ImGui.TextWrapped($"戰鬥記錄：{WorkspaceDashboard.FightRecord(fightEnabled,fightPaused,dutyOnly,active,DashboardInDuty())}｜段落 {fight.Pulls.Count}｜事件 {fight.Events.Count}");
+        ImGui.TextWrapped($"地圖：{WorkspaceDashboard.MapRecord(mapCapture,replay,active)}｜錄製 {mapRecording.Frames.Count} 幀");
+        ImGui.TextWrapped($"外觀：{glass.Name}｜文字 {config.ReadingScale:F2}×；BMR 參考僅依實際相容資料顯示。");
+        Section("內建機制覆蓋");
+        ImGui.TextWrapped("目前只有已驗證來源的 62 個視覺條目（61 個獨立規則、1 個定位標記），非七絕全機制。缺項不以假開關補數。");
     }
     bool DrawWorkspaceCard(string title,string detail,int destination)
     {
@@ -910,11 +926,12 @@ public sealed class Plugin : IDalamudPlugin
     }
     static bool MatchesText(string text,string filter)=>string.IsNullOrWhiteSpace(filter)||text.Contains(filter,StringComparison.OrdinalIgnoreCase);
     static string KindName(FightKind k)=>k switch{FightKind.CastStart=>"讀條開始",FightKind.CastVisible=>"首次看到讀條",FightKind.CastStop=>"讀條停止",FightKind.StatusGain=>"狀態新增",FightKind.StatusLoss=>"狀態消失",FightKind.Death=>"倒下",FightKind.Revive=>"復原",_=>"未確認"};
-    void DrawFightLog()
+    void DrawFightLog(bool active)
     {
         Section("戰鬥記錄","篩選與本機匯出");
         ImGui.TextWrapped("本機觀察，非伺服器封包、命中、傷害或機制判定。戰鬥紀錄及回放不保存角色姓名與帳號；即時地圖名稱僅供當前畫面顯示。");
         ImGui.Checkbox("啟用記錄",ref fightEnabled);FlowNext();ImGui.Checkbox("僅副本",ref dutyOnly);FlowNext();ImGui.Checkbox("暫停",ref fightPaused);
+        ImGui.TextWrapped($"目前：{WorkspaceDashboard.FightRecord(fightEnabled,fightPaused,dutyOnly,active,DashboardInDuty())}｜戰鬥段落 {fight.Pulls.Count}｜已觀察事件 {fight.Events.Count}");
         ImGui.Checkbox("自動捲動",ref autoScroll);FlowNext();if(ImGui.Button("跳到最新")){jumpLatest=true;pullFilter=-1;}
         FlowNext();if(ImGui.Button("清空戰鬥記錄"))ImGui.OpenPopup("清空記錄?");
         if(ImGui.BeginPopupModal("清空記錄?")){MatchChildReadingScale();ImGui.Text("清除本機記憶體記錄？");if(ImGui.Button("清除")){fight.Clear();pullFilter=-1;ImGui.CloseCurrentPopup();}FlowNext();if(ImGui.Button("取消"))ImGui.CloseCurrentPopup();ImGui.EndPopup();}
@@ -1140,10 +1157,82 @@ public sealed class Plugin : IDalamudPlugin
             FlowNext();if(ImGui.Button("帶入規則"))Populate(o.Territory,o.Action);ImGui.PopID();
         }
     }
+    List<string> UltimateSelection(UltimateOptionKind kind)=>kind switch
+    {
+        UltimateOptionKind.Cast=>config.EnabledUltimateRules,
+        UltimateOptionKind.Hazard=>config.EnabledUcobHazards,
+        UltimateOptionKind.Party=>config.EnabledUcobPartyShared,
+        UltimateOptionKind.Objective=>config.EnabledUcobObjectives,
+        UltimateOptionKind.Position=>config.EnabledUcobPositionMarks,
+        _=>throw new ArgumentOutOfRangeException(nameof(kind))
+    };
+    void DrawUltimateOptions(uint territory,IReadOnlyList<UltimateOption> options,bool shared)
+    {
+        if(options.Count==0)return;
+        if(ImGui.Button(shared?"全部啟用共用規則":"啟用本階段專屬規則"))
+        {UltimatePhaseSelection.Set(options,true,UltimateSelection);Save();}
+        FlowNext();
+        if(ImGui.Button(shared?"全部停用共用規則":"停用本階段專屬規則"))
+        {UltimatePhaseSelection.Set(options,false,UltimateSelection);Save();}
+        foreach(var option in options)
+        {
+            ImGui.PushID(option.Key);
+            bool enabled=UltimateSelection(option.Kind).Contains(option.Key);
+            if(ImGui.Checkbox("##phase-option",ref enabled))
+            {UltimatePhaseSelection.Set([option],enabled,UltimateSelection);Save();}
+            var category=option.Kind switch
+            {
+                UltimateOptionKind.Cast=>"讀條",UltimateOptionKind.Hazard=>"地面危害",
+                UltimateOptionKind.Party=>"其他規則",UltimateOptionKind.Objective=>"中立物件",
+                UltimateOptionKind.Position=>"定位標記",_=>""
+            };
+            FlowNext();ImGui.TextWrapped($"{category}｜{(shared?option.PhaseLabel+"｜":"")}{option.Label}");
+            ColoredWrap(Palette.Color(Palette.Muted),option.Detail);
+            if(ImGui.TreeNode("顏色、透明度與預覽"))
+            {
+                DrawUltimateVisualStyle(territory,option.Key);
+                ImGui.TreePop();
+            }
+            ImGui.PopID();
+        }
+    }
+    void DrawUltimateVisualStyle(uint territory,string key)
+    {
+        var previewStyle=UltimateVisualStyle.Preview(ultimate,territory,key,config.UltimateColors);
+        if(previewStyle is null)return;
+        uint rgba=UltimateVisualStyle.Color(key,previewStyle.DefaultColor,config.UltimateColors);
+        var tint=ImGui.ColorConvertU32ToFloat4(rgba);
+        FieldLabel("輪廓 RGBA（含透明度）");
+        if(ImGui.ColorEdit4("##mechanic-rgba",ref tint))
+        {
+            config.UltimateColors[key]=ImGui.ColorConvertFloat4ToU32(tint);
+            Save();
+        }
+        FlowNext();if(ImGui.Button("還原原始顏色")&&config.UltimateColors.Remove(key))Save();
+        if((UltimateVisualStyle.Color(key,previewStyle.DefaultColor,config.UltimateColors)>>24)==0)
+            ColoredWrap(Palette.Color(Palette.Warning),"透明度為 0，這條輪廓不會看見。");
+        ColoredWrap(Palette.Color(Palette.Muted),"純視覺樣式；色彩不改變危害／中立／定位的分類或觸發條件。預覽僅縮放一個已驗證圖形，不代表實際場地、方向、多人位置或安全區，不會在遊戲畫面繪出。");
+        var size=new Vector2(Math.Clamp(ImGui.GetContentRegionAvail().X,0,360),Math.Clamp(ImGui.GetFontSize()*8,96,200));
+        if(size.X<=24)return;
+        var pos=ImGui.GetCursorScreenPos();
+        ImGui.Dummy(size);
+        var dl=ImGui.GetWindowDrawList();
+        dl.AddRectFilled(pos,pos+size,Palette.Packed(Palette.Window),4);
+        dl.PushClipRect(pos,pos+size,true);
+        try
+        {
+            // Read back current edited style; abstract geometry only, never WorldLines or recording.
+            var current=UltimateVisualStyle.Preview(ultimate,territory,key,config.UltimateColors);
+            if(current is not null)foreach(var line in UltimateVisualStyle.Fit(current.Lines,size))
+                dl.AddLine(pos+new Vector2(line.Segment.A.X,line.Segment.A.Z),pos+new Vector2(line.Segment.B.X,line.Segment.B.Z),line.Color,2.5f);
+        }
+        finally{dl.PopClipRect();}
+    }
     void DrawModules()
     {
         Section("內建絕本｜7 場");
-        ImGui.TextWrapped("47 個已驗證來源的讀條幾何（15 既有、32 需原生讀條證明）及絕巴哈姆特 3 個已生成地面危害、8 個狀態／首段散開／共用讀條規則、2 個中立物件輪廓，不是完整機制。每場總開關和個別規則預設皆關閉，階段僅整理，非自動階段偵測。");
+        DrawModuleSelectionStatus();
+        ImGui.TextWrapped("47 個讀條幾何、4 個已生成地面危害、8 個狀態／首段散開／共用讀條、2 個中立物件輪廓及 1 個定位標記。副本總開關、全域讀條與個別規則都需啟用。階段是來源分組，可以批次選擇，不是實際階段偵測。共用項目獨立選擇，不會跟著任一階段開關變動。");
         if(ultimate.Error is {} error)ImGui.TextWrapped(error);
         foreach(var fight in ultimate.Fights)
         {
@@ -1155,9 +1244,11 @@ public sealed class Plugin : IDalamudPlugin
                 Save();
             }
             FlowNext();
-            var ucob=fight.Territory==UcobHazards.Territory;
-            var fightSummary=ucob?$"{fight.Rules.Count()} 個讀條＋{UcobHazards.Catalog.Count} 個地面＋{UcobPartyShared.Catalog.Count} 個其他＋{UcobObjectives.Catalog.Count} 個中立輪廓；另 {UcobPositionMarks.Catalog.Count} 個定位標記":$"{fight.Rules.Count()} 個讀條範圍";
-            if(ImGui.TreeNode($"{fight.Name}（{fight.Code}）｜{fightSummary}"))
+            bool ucob=fight.Territory==UcobHazards.Territory;
+            var options=UltimatePhaseSelection.Options(fight);
+            var shared=UltimatePhaseSelection.Shared(options);
+            var selected=UltimatePhaseSelection.Count(options,UltimateSelection);
+            if(ImGui.TreeNode($"{fight.Name}（{fight.Code}）｜總開關 {(master?"開":"關")}｜已選 {selected}/{options.Count}###fight-phases"))
             {
                 if(ucob)
                 {
@@ -1168,85 +1259,29 @@ public sealed class Plugin : IDalamudPlugin
                 foreach(var phase in fight.Phases)
                 {
                     ImGui.PushID(phase.Name);
-                    var phaseHazards=ucob?UcobHazards.ForPhase(phase.Name).ToArray():[];
-                    var phaseExtras=ucob?UcobPartyShared.ForPhase(phase.Name).ToArray():[];
-                    var phaseObjectives=ucob?UcobObjectives.ForPhase(phase.Name).ToArray():[];
-                    var phasePositionMarks=ucob?UcobPositionMarks.ForPhase(phase.Name).ToArray():[];
-                    var phaseSummary=phaseObjectives.Length>0?$"{phase.Rules.Count} 個讀條＋{phaseHazards.Length} 個地面＋{phaseExtras.Length} 個其他＋{phaseObjectives.Length} 個中立（共用另列）":phaseExtras.Length>0?$"{phase.Rules.Count} 個讀條＋{phaseHazards.Length} 個地面＋{phaseExtras.Length} 個其他（共用另列）":phaseHazards.Length>0?$"{phase.Rules.Count} 個讀條＋{phaseHazards.Length} 個地面（共用另列）":phase.Rules.Count==0?"尚未實作":$"{phase.Rules.Count} 個讀條範圍";
-                    if(ImGui.TreeNode($"{phase.Name}｜{phaseSummary}"))
+                    var phaseOptions=UltimatePhaseSelection.Independent(options,phase.Name);
+                    var related=UltimatePhaseSelection.SharedFor(options,phase.Name);
+                    int phaseSelected=UltimatePhaseSelection.Count(phaseOptions,UltimateSelection);
+                    int relatedSelected=UltimatePhaseSelection.Count(related,UltimateSelection);
+                    if(ImGui.TreeNode($"{phase.Name}｜專屬已選 {phaseSelected}/{phaseOptions.Count}；共用 {relatedSelected}/{related.Count}###phase-options"))
                     {
-                        if(phase.Rules.Count==0)ColoredWrap(Palette.Color(Palette.Muted),phaseObjectives.Length>0?"無獨立讀條規則；已觀察地面及中立物件另列。":phaseExtras.Length>0?"無獨立讀條規則；其他規則另列。":phaseHazards.Length>0?"無獨立讀條規則；地面危害另列。":"此階段目前沒有可靠可用的規則。");
-                        foreach(var h in phasePositionMarks)ColoredWrap(Palette.Color(Palette.Muted),$"{h.Name}：下方定位規則，非命中範圍、不辨識實際階段。");
-                        foreach(var h in phaseObjectives)ColoredWrap(Palette.Color(Palette.Muted),$"{h.Name}：下方中立物件規則統一開關；不代表安全或可使用。");
-                        foreach(var h in phaseExtras)ColoredWrap(Palette.Color(Palette.Muted),$"{h.Name}：下方其他規則統一開關；只顯示已觀察條件。");
-                        foreach(var h in phaseHazards)ColoredWrap(Palette.Color(Palette.Muted),$"{h.Name}：下方地面規則統一開關；不做階段辨識。");
-                        foreach(var r in phase.Rules)
-                        {
-                            var key=UltimateCatalog.Key(r);ImGui.PushID(key);
-                            bool enabled=config.EnabledUltimateRules.Contains(key);
-                            if(ImGui.Checkbox("##builtin-rule",ref enabled))
-                            {if(enabled)config.EnabledUltimateRules.Add(key);else config.EnabledUltimateRules.Remove(key);Save();}
-                            FlowNext();ImGui.TextWrapped($"{r.Label}　技能 {r.Action}　{Shapes[(int)r.Shape]}");
-                            if(UltimateCatalog.Partial.Contains((r.Territory,r.Action)))ColoredWrap(Palette.Color(Palette.Warning),"僅初始／首段讀條範圍，不含後續連擊、移動、地雷或地板效果。");
-                            if(r.Anchor is Anchor.NativeSelfCast or Anchor.NativeObservedTarget)ColoredWrap(Palette.Color(Palette.Muted),"需取得原生有效讀條證明；讀條起始或方向／目標不符即不畫。");
-                            if(r.Territory==777&&r.Action==11078)ColoredWrap(Palette.Color(Palette.Muted),"只在棘羽仍可被觀察為活著且敵對、正在原生讀條時繪製。");
-                            ImGui.PopID();
-                        }
+                        if(phaseOptions.Count==0)ColoredWrap(Palette.Color(Palette.Muted),"此階段目前沒有可獨立選擇的規則。");
+                        DrawUltimateOptions(fight.Territory,phaseOptions,false);
+                        foreach(var option in related)ColoredWrap(Palette.Color(Palette.Muted),$"{option.Label}（{option.PhaseLabel}）：{(UltimateSelection(option.Kind).Contains(option.Key)?"已選":"停用")}；請至下方共用規則設定。");
                         ImGui.TreePop();
                     }
                     ImGui.PopID();
                 }
-                if(fight.Territory==UcobHazards.Territory&&ImGui.TreeNode("已生成地面危害｜4 項（共用階段另標）"))
+                if(shared.Count>0)
                 {
-                    foreach(var h in UcobHazards.Catalog)
+                    ImGui.PushID("shared-phase-options");
+                    if(ImGui.TreeNode($"跨階段共用規則｜已選 {UltimatePhaseSelection.Count(shared,UltimateSelection)}/{shared.Count}###shared"))
                     {
-                        ImGui.PushID(h.Key);
-                        bool on=config.EnabledUcobHazards.Contains(h.Key);
-                        if(ImGui.Checkbox("##event-hazard",ref on)){if(on)config.EnabledUcobHazards.Add(h.Key);else config.EnabledUcobHazards.Remove(h.Key);Save();}
-                        FlowNext();ImGui.TextWrapped($"{h.Phases}｜{h.Name}　半徑 {h.Radius} yalms");
-                        ColoredWrap(Palette.Color(Palette.Muted),"僅目前存在且狀態一致的地面物件，不預測生成動作、路徑或下一次攻擊。");
-                        ImGui.PopID();
+                        ColoredWrap(Palette.Color(Palette.Warning),"無可靠現場相位證據；共享讀條或物件在符合原有觀察條件時顯示，不可只限定某一階段。單階段批次按鈕不改動這裡。");
+                        DrawUltimateOptions(fight.Territory,shared,true);
+                        ImGui.TreePop();
                     }
-                    ImGui.TreePop();
-                }
-                if(ucob&&ImGui.TreeNode("其他已觀察規則｜8 項（共用階段另標）"))
-                {
-                    foreach(var h in UcobPartyShared.Catalog)
-                    {
-                        ImGui.PushID(h.Key);
-                        bool on=config.EnabledUcobPartyShared.Contains(h.Key);
-                        if(ImGui.Checkbox("##party-shared",ref on)){if(on)config.EnabledUcobPartyShared.Add(h.Key);else config.EnabledUcobPartyShared.Remove(h.Key);Save();}
-                        FlowNext();ImGui.TextWrapped($"{h.Phase}｜{h.Name}");
-                        ColoredWrap(Palette.Color(Palette.Muted),h.Trigger==UcobTrigger.Status?"需完整隊伍及仍有效的無來源狀態；不推測後續爆炸。":h.Trigger==UcobTrigger.PartySpread?"僅首段原生讀條且八人均存活、身份位置完整一致；不續畫後續傷害。":"共用 P2/P3；只畫已證明的原生自體讀條，不辨識階段、不預測引導。");
-                        ImGui.PopID();
-                    }
-                    ImGui.TreePop();
-                }
-                if(ucob&&ImGui.TreeNode("中立實體輪廓｜2 項（不是安全區或危害）"))
-                {
-                    foreach(var h in UcobObjectives.Catalog)
-                    {
-                        ImGui.PushID(h.Key);
-                        bool on=config.EnabledUcobObjectives.Contains(h.Key);
-                        if(ImGui.Checkbox("##neutral-objective",ref on)){if(on)config.EnabledUcobObjectives.Add(h.Key);else config.EnabledUcobObjectives.Remove(h.Key);Save();}
-                        FlowNext();ImGui.TextWrapped($"{h.Phases}｜{h.Name}　半徑 {h.Radius} yalms（淺青輪廓）");
-                        ColoredWrap(Palette.Color(Palette.Muted),"只標示已存在且狀態一致的物件輪廓；不表示安全、危險、目前可淨化或分配給任何隊友。");
-                        ImGui.PopID();
-                    }
-                    ImGui.TreePop();
-                }
-                if(ucob&&ImGui.TreeNode("已生成物件中心定位｜1 項（非危害範圍）"))
-                {
-                    foreach(var mark in UcobPositionMarks.Catalog)
-                    {
-                        ImGui.PushID(mark.Key);
-                        bool on=config.EnabledUcobPositionMarks.Contains(mark.Key);
-                        if(ImGui.Checkbox("##object-position",ref on)){if(on)config.EnabledUcobPositionMarks.Add(mark.Key);else config.EnabledUcobPositionMarks.Remove(mark.Key);Save();}
-                        FlowNext();ImGui.TextWrapped($"{mark.Phases}｜{mark.Name}");
-                        ColoredWrap(Palette.Color(Palette.Muted),"淺青十字只標示目前存在且狀態一致的旋風中心；不是半徑、危險區、安全點或移動指示，不預測旋風生成。");
-                        ImGui.PopID();
-                    }
-                    ImGui.TreePop();
+                    ImGui.PopID();
                 }
                 ImGui.TreePop();
             }
@@ -1377,8 +1412,12 @@ public sealed class Plugin : IDalamudPlugin
             Save();message="已匯入停用的自訂模組，請逐項確認規則後再啟用。";
         }
     }
-    void DrawHelp()
+    void DrawHelp(bool active)
     {
+        Section("目前設定狀態");
+        ImGui.TextWrapped($"全域讀條：{(config.Enabled?"啟用":"停用")}｜目前資料：{(active?"已連線":"等待遊戲資料")}");
+        DrawModuleSelectionStatus();
+        ImGui.TextWrapped($"BMR 參考開關：{(config.BmrReferenceEnabled?"啟用":"停用")}｜{bmrReferenceStatus}");
         Section("外觀","主題只套用在 Xaiver Draw 視窗");
         ImGui.TextWrapped("液態玻璃・主題配色");
         if(ImGui.RadioButton("夜幕",!config.GlassDay)){config.GlassDay=false;Save();}FlowNext();

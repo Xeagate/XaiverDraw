@@ -13,14 +13,14 @@ for token in ['IDalamudPlugin', 'commands.AddHandler("/xaiverdraw"', 'commands.R
     assert token in s, token
 for token in ['UseAction(', 'ExecuteCommand(', 'SendPacket(', 'ActionManager.', 'HttpClient','Task.Run(', 'Hook<']:
     assert token not in s, token
-for tab in ["模組 Modules","快速繪圖 Quick Draw","即時戰場 Live Map","戰鬥記錄 Fight Log","圖形資料庫 Library"]:
+for tab in ["模組###modules","快速繪圖###quick","即時戰場###map","戰鬥記錄###log","圖形資料庫###library"]:
     assert tab in s,tab
-assert [s.index(tab) for tab in ["模組 Modules","快速繪圖 Quick Draw","即時戰場 Live Map","戰鬥記錄 Fight Log","圖形資料庫 Library"]] == sorted(s.index(tab) for tab in ["模組 Modules","快速繪圖 Quick Draw","即時戰場 Live Map","戰鬥記錄 Fight Log","圖形資料庫 Library"])
+assert [s.index(tab) for tab in ["模組###modules","快速繪圖###quick","即時戰場###map","戰鬥記錄###log","圖形資料庫###library"]] == sorted(s.index(tab) for tab in ["模組###modules","快速繪圖###quick","即時戰場###map","戰鬥記錄###log","圖形資料庫###library"])
 for token in ["oldVersion<2", "ModuleLibrary.TryImport", "m.Rules.Select(r=>r with{Enabled=false})","config.DisabledModules.Add(key2)", "npc.CastTargetObjectId","objects.SearchById", "frames.Reset()","client.MapIdChanged+=MapChanged","client.MapIdChanged-=MapChanged","data.GetExcelSheet<Map>()","MapUtil.WorldToMap(","textures.GetFromGame(path)","mapRecording.Capture(","member.GameObject","texture.TryGetWrap(","mapRecording.Clear()"]:
     assert token in s,token
-for token in ["首頁 Home","DrawHome()","fight.Update(","DrawFightLog()","DrawObservedLibrary()","DrawActorPanel()","FightRecorder.ExportText(filtered)","FightRecorder.ExportJson(filtered)","ConditionFlag.BoundByDuty","bc.StatusList","ch.ClassJob.RowId","GetFromManifestResource","fight.Clear()"]:
+for token in ["首頁###home","DrawHome(active)","fight.Update(","DrawFightLog(active)","DrawObservedLibrary()","DrawActorPanel()","FightRecorder.ExportText(filtered)","FightRecorder.ExportJson(filtered)","ConditionFlag.BoundByDuty","bc.StatusList","ch.ClassJob.RowId","GetFromManifestResource","fight.Clear()"]:
     assert token in s,token
-for token in ["UltimateCatalog.Load()","ultimate.Active(client.TerritoryType,config.Enabled,config.EnabledUltimateDuties,config.EnabledUltimateRules)","ultimateFrames.Draw(active && config.Enabled","config.EnabledUltimateDuties","config.EnabledUltimateRules","phase.Rules.Count==0","UltimateCatalog.Partial.Contains","Save();"]:
+for token in ["UltimateCatalog.Load()","ultimate.Active(client.TerritoryType,config.Enabled,config.EnabledUltimateDuties,config.EnabledUltimateRules)","ultimateFrames.Draw(active && config.Enabled","config.EnabledUltimateDuties","config.EnabledUltimateRules","phaseOptions.Count==0","Save();"]:
     assert token in s,token
 theme=(Path(__file__).resolve().parents[1]/'src/Plugin/DrawThemeScope.cs').read_text()
 assert "using var localStyle=new DrawThemeScope(glass)" in s and "DrawGlassSurface.Draw(glass)" in s
@@ -34,14 +34,14 @@ assert "AddRectFilledMultiColor" in glass and "PushClipRect" in glass and "PopCl
 assert "GetWindowDrawList" in glass and "Hook<" not in glass and "GetForegroundDrawList" not in glass
 assert "C(ImGuiCol.WindowBg,p.Window,0)" in theme
 assert "pi.UiBuilder.OpenConfigUi+=OpenSettingsPage" in s and "pi.UiBuilder.OpenConfigUi-=OpenSettingsPage" in s
-assert 'ImGui.Button("設定與說明")' not in s and 'if(entry.dest==6)OpenSettingsPage()' in s
+assert 'ImGui.Button("設定與說明")' not in s and 'if(entry.Destination==6)OpenSettingsPage()' in s
 assert 'ImGui.BeginTabBar("工作台",ImGuiTabBarFlags.FittingPolicyScroll)' in s
-assert 'ImGui.BeginTabItem("設定與說明",nav==WorkspaceNavigation.Settings' in s
-assert s.index('ImGui.BeginTabItem("圖形資料庫 Library"') < s.index('ImGui.BeginTabItem("設定與說明"')
+assert 'ImGui.BeginTabItem("設定與說明###settings",nav==WorkspaceNavigation.Settings' in s
+assert s.index('ImGui.BeginTabItem("圖形資料庫###library"') < s.index('ImGui.BeginTabItem("設定與說明###settings"')
 assert 'nav=WorkspaceNavigation.Settings;toRules=false;' in s
 assert "navigation.SettingsOpen" not in s and "CloseSettingsPage(" not in s
 assert 'OpenPopup("設定")' not in s and 'BeginPopupModal("設定")' not in s and 'OpenPopup("首頁設定")' not in s and 'BeginPopupModal("首頁設定")' not in s
-assert s.count("DrawHelp();")==1
+assert s.count("DrawHelp(active);")==1
 assert "ImGui.SetWindowFontScale(ReadingLayout.Scale(config.ReadingScale))" in s
 assert "MatchChildReadingScale()" in s and "ReadingLayout.ChildScale(workspaceFontSize,ImGui.GetFontSize())" in s
 assert "ReadingLayout.Split(" in s and "ReadingLayout.LogTableWidth(" in s
@@ -62,8 +62,8 @@ assert "livePlayerNames.Clear()" in s
 assert "visibleMarkers,actors,ruleLines" in s and "ReplayEditing.Preview(mapRecording.Frames,replayIndex,replayDraft)" in s
 assert "ReplayEditing.CopyForSave(r,config.Rules)" in s
 assert "MapNpcAlias(npc,ActorKind.Hostile)" in s and "if(obj is IPlayerCharacter)return MapNpcLabels.Get" in s
-home=s.split("void DrawHome()",1)[1].split("void DrawActorPanel()",1)[0]
-assert "BeginChild(" not in home and "MatchChildReadingScale" not in home and "entry.detail" in home and "home-glass-cards" in home and "DrawWorkspaceCard(entry.title,entry.detail,entry.dest)" in home and "HomeCardLayout.Columns(" in home and "ImGui.Button("##glass-card",cardSize)" in home and "WorkspaceCardIcons.Draw(" in home and "HomeCardLayout.Wrap(" in home
+home=s.split("void DrawHome(bool active)",1)[1].split("void DrawActorPanel()",1)[0]
+assert "BeginChild(" not in home and "MatchChildReadingScale" not in home and "entry.Detail" in home and "home-glass-cards" in home and "DrawWorkspaceCard(entry.Title,entry.Detail,entry.Destination)" in home and "HomeCardLayout.Columns(" in home and "ImGui.Button("##glass-card",cardSize)" in home and "WorkspaceCardIcons.Draw(" in home and "HomeCardLayout.Wrap(" in home
 assert "HomeCardLayout.TitleFont(font)" in home and "HomeCardLayout.DetailFont(font)" in home and "TextWidth(text,detailFont)" in home and "dl.AddText(ImGui.GetFont(),titleFont" in home and "dl.AddText(ImGui.GetFont(),detailFont" in home
 print('PASS actual entry-point wiring, module gates, observed map/fight source and anonymized local export boundary')
 assert 'static unsafe UcobEventSample? ReadUcobEvent' in s
@@ -91,8 +91,10 @@ print('PASS optional local catalog evidence preview has no rule/config/file/netw
 assert 'UcobObjectives.Active(active&&config.Enabled&&ultimate.Error is null' in s
 assert 'config.EnabledUcobObjectives' in s and 'objectiveRules.Select(o=>o.Oid)' in s and 'Concat(objectiveLines)' in s
 assert 'UcobObjectives.Catalog.Any(h=>h.Oid==oid)' in s and 'eventOids.Contains(ev.BaseId)' in s
-assert '中立實體輪廓｜2 項（不是安全區或危害）' in s
-assert '不表示安全、危險、目前可淨化或分配給任何隊友' in s
+phase_core=Path('src/Core/UltimatePhaseSelection.cs').read_text(encoding='utf-8')
+assert 'UltimateCatalog.Partial.Contains' in phase_core and 'Anchor.NativeSelfCast or Anchor.NativeObservedTarget' in phase_core
+assert 'UltimateOptionKind.Objective' in phase_core and '中立物件' in s
+assert '不表示安全、危險、目前可淨化或分配給任何隊友' in phase_core
 print('PASS UCoB neutral category public/typed boundary and no safety claim')
 from pathlib import Path
 ui=Path('src/Plugin/SplatoonReferenceUi.cs').read_text(encoding='utf-8')
@@ -132,6 +134,44 @@ print('PASS restricted native getter read on observed enemy casts, no write')
 assert 'UcobPositionMarks.Active(active&&config.Enabled&&ultimate.Error is null' in s
 assert 'config.EnabledUcobPositionMarks' in s and 'positionRules.Select(m=>m.Oid)' in s and 'Concat(positionLines)' in s
 assert 'UcobPositionMarks.Catalog.Any(h=>h.Oid==oid)' in body
-assert '已生成地面危害｜4 項（共用階段另標）' in s and '已生成物件中心定位｜1 項（非危害範圍）' in s
-assert '不是半徑、危險區、安全點或移動指示' in s
+assert 'UltimateOptionKind.Hazard' in phase_core and 'UltimateOptionKind.Position' in phase_core
+assert '不是半徑、危險區、安全點或移動指示' in phase_core
 print('PASS actual spawned Bahamut Moon and Twister position symbol share existing bounded native object proof, distinct default-off selections')
+
+phase_ui=s.split('List<string> UltimateSelection',1)[1].split('Section("自訂模組"',1)[0]
+assert all(f'UltimateOptionKind.{kind}=>config.{field}' in phase_ui for kind,field in [
+    ('Cast','EnabledUltimateRules'),('Hazard','EnabledUcobHazards'),('Party','EnabledUcobPartyShared'),
+    ('Objective','EnabledUcobObjectives'),('Position','EnabledUcobPositionMarks')])
+assert 'UltimatePhaseSelection.Independent(options,phase.Name)' in phase_ui and 'DrawUltimateOptions(fight.Territory,phaseOptions,false)' in phase_ui
+assert 'UltimatePhaseSelection.Shared(options)' in phase_ui and 'DrawUltimateOptions(fight.Territory,shared,true)' in phase_ui
+assert 'UltimatePhaseSelection.SharedFor(options,phase.Name)' in phase_ui
+assert 'UltimatePhaseSelection.Set(options,true,UltimateSelection);Save();' in phase_ui
+assert 'UltimatePhaseSelection.Set(options,false,UltimateSelection);Save();' in phase_ui
+assert 'UltimatePhaseSelection.Set([option],enabled,UltimateSelection);Save();' in phase_ui
+assert '###phase-options' in phase_ui and '###shared' in phase_ui and '###fight-phases' in phase_ui
+assert '無可靠現場相位證據' in phase_ui and '單階段批次按鈕不改動這裡' in phase_ui
+assert phase_ui.count('config.EnabledUltimateDuties.Add(fight.Territory)')==1
+assert 'config.Enabled=' not in phase_ui and 'config.Rules' not in phase_ui
+assert 'config.BmrReferenceEnabled=bmrEnabled;Save()' in phase_ui
+print('PASS actual module entry phase/individual/shared controls and unchanged persisted selection lists')
+
+header=s.split('void DrawBrandHeader()',1)[1].split('bool DashboardInDuty()',1)[0]
+assert 'homeIcon is {} icon&&icon.TryGetWrap' in header and 'typeof(Plugin).Assembly.GetName().Version' in header
+assert 'DrawBrandHeader();' in s and 'Xaiver Draw' in header and 'Xaiver｜Maintained by Xiaoye' in header
+assert 'WorkspaceDashboard.Summarize(ultimate,config.Enabled,config.EnabledUltimateDuties,UltimateSelection)' in s
+assert 'RulesAllowedBySwitches' in s and '仍需實際觀察條件' in s and 'DrawModuleSelectionStatus();' in s
+assert 'WorkspaceDashboard.Shortcuts' in home and 'WorkspaceDashboard.FightRecord(' in home and 'WorkspaceDashboard.MapRecord(' in home
+assert s.count('WorkspaceDashboard.FightRecord(')==2 and s.count('DrawModuleSelectionStatus();')==3
+assert '圖形資料庫###library' in s and '設定與說明###settings' in s
+print('PASS native branded header, real status, coherent shortcuts and Traditional Chinese navigation')
+
+assert 'config.UltimateColors=UltimateVisualStyle.Normalize(ultimate,config.UltimateColors)' in s
+assert 'UltimateVisualStyle.Tint(r,config.UltimateColors)' in s
+assert all(x in s for x in ['hazardRules,hazardSamples,config.UltimateColors','objectiveRules,hazardSamples,config.UltimateColors','positionRules,hazardSamples,config.UltimateColors','extraRules,extraCasts,extraParty,local?.GameObjectId??0,config.UltimateColors'])
+style_ui=s.split('void DrawUltimateVisualStyle(',1)[1].split('void DrawModules()',1)[0]
+assert 'ImGui.ColorEdit4(' in style_ui and 'config.UltimateColors[key]=ImGui.ColorConvertFloat4ToU32(tint)' in style_ui and 'config.UltimateColors.Remove(key)' in style_ui
+assert 'UltimateVisualStyle.Preview(ultimate,territory,key,config.UltimateColors)' in style_ui and 'UltimateVisualStyle.Fit(' in style_ui
+assert 'ImGui.GetWindowDrawList()' in style_ui and 'ImGui.Dummy(size)' in style_ui
+assert all(token not in style_ui for token in ['WorldLines(', 'GetBackgroundDrawList','mapRecording.', 'config.Enabled', 'config.Rules', 'ManualFrame(', 'preview=true'])
+assert 'BmrReference.Lines(bmrSnapshot,local.Position.Y)' in s and 'frames.Draw(active && config.Enabled,client.TerritoryType,enabledRules' in s
+print('PASS isolated per-rule RGBA runtime color path and local-only transparent preview')

@@ -21,7 +21,7 @@ public static class UcobObjectives
         var set=keys.ToHashSet(StringComparer.Ordinal);
         return Catalog.Where(h=>set.Contains(h.Key));
     }
-    public static IReadOnlyList<StyledSegment> Frame(bool enabled,uint zone,IEnumerable<UcobObjective> rules,IEnumerable<UcobEventSample> samples)
+    public static IReadOnlyList<StyledSegment> Frame(bool enabled,uint zone,IEnumerable<UcobObjective> rules,IEnumerable<UcobEventSample> samples,IReadOnlyDictionary<string,uint>? colors=null)
     {
         if(!enabled||zone!=Territory)return [];
         var selected=rules.Where(Catalog.Contains).Distinct().ToDictionary(h=>h.Oid);
@@ -30,8 +30,8 @@ public static class UcobObjectives
         foreach(var s in unique)
         {
             if(!s.ValidFor(zone)||!selected.TryGetValue(s.Oid,out var rule))continue;
-            var circle=new Rule(Territory,1,Shape.Circle,Radius:rule.Radius,Color:NeutralColor);
-            result.AddRange(DrawEngine.Geometry(circle,s.Center,0).Select(x=>new StyledSegment(x,NeutralColor)));
+            var circle=new Rule(Territory,1,Shape.Circle,Radius:rule.Radius,Color:UltimateVisualStyle.Color(rule.Key,NeutralColor,colors));
+            result.AddRange(DrawEngine.Geometry(circle,s.Center,0).Select(x=>new StyledSegment(x,circle.Color)));
         }
         return result;
     }

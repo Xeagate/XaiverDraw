@@ -21,7 +21,13 @@ public static class UcobPositionMarks
         var set=keys.ToHashSet(StringComparer.Ordinal);
         return Catalog.Where(h=>set.Contains(h.Key));
     }
-    public static IReadOnlyList<StyledSegment> Frame(bool enabled,uint zone,IEnumerable<UcobPositionMark> rules,IEnumerable<UcobEventSample> samples)
+    internal static IReadOnlyList<StyledSegment> Symbol(Vector3 center,uint color)
+    {
+        var x=new Vector3(SymbolHalfLength,0,0);
+        var z=new Vector3(0,0,SymbolHalfLength);
+        return [new(new Segment(center-x,center+x),color),new(new Segment(center-z,center+z),color)];
+    }
+    public static IReadOnlyList<StyledSegment> Frame(bool enabled,uint zone,IEnumerable<UcobPositionMark> rules,IEnumerable<UcobEventSample> samples,IReadOnlyDictionary<string,uint>? colors=null)
     {
         if(!enabled||zone!=Territory)return [];
         var selected=rules.Where(Catalog.Contains).Distinct().ToDictionary(h=>h.Oid);
@@ -29,13 +35,10 @@ public static class UcobPositionMarks
         var result=new List<StyledSegment>();
         foreach(var s in unique)
         {
-            if(!s.ValidFor(zone)||!selected.ContainsKey(s.Oid))continue;
+            if(!s.ValidFor(zone)||!selected.TryGetValue(s.Oid,out var rule))continue;
             // Reuse the existing current, exact event-object proof. Never retain a
             // predicted drop, cast offset, guessed hit radius or vanished object.
-            var x=new Vector3(SymbolHalfLength,0,0);
-            var z=new Vector3(0,0,SymbolHalfLength);
-            result.Add(new(new Segment(s.Center-x,s.Center+x),SymbolColor));
-            result.Add(new(new Segment(s.Center-z,s.Center+z),SymbolColor));
+            result.AddRange(Symbol(s.Center,UltimateVisualStyle.Color(rule.Key,SymbolColor,colors)));
         }
         return result;
     }
