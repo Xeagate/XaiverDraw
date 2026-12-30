@@ -51,18 +51,19 @@ public sealed class RuleFrames
     uint territory;
     double priorTime;
     public void Reset(){previous.Clear();timed.Clear();territory=0;priorTime=0;}
-    public IReadOnlyList<StyledSegment> Draw(bool active,uint t,IEnumerable<Rule> rules,IEnumerable<Cast> actors,Vector3 local,float localYaw,double now)
+    public IReadOnlyList<StyledSegment> Draw(bool active,uint t,IEnumerable<Rule> rules,IEnumerable<Cast> actors,Vector3 local,float localYaw,double now,OutlineBudget? budget=null)
     {
         if(!active || t==0 || !double.IsFinite(now)){Reset();return [];}
         if(territory!=t || now<priorTime){Reset();territory=t;} priorTime=now;
         var enabled=rules.Take(DrawEngine.MaxRules).Where(r=>r.Valid&&r.Enabled&&r.Territory==t).Distinct().ToArray();
         var casts=actors.Take(DrawEngine.MaxActors).Where(c=>DrawEngine.Matches(new(t,c.Action,Shape.Circle),c)).DistinctBy(c=>c.ObjectId).ToArray();
+        budget??=new OutlineBudget();
         var result=new List<StyledSegment>();
         void Add(Rule r,Cast c,Vector3 l,float yaw)
         {
             if(!TryAnchor(r,c,l,yaw,out var p,out var f))return;
             var geometry=DrawEngine.Geometry(r,p,f);
-            if(result.Count+geometry.Count<=DrawEngine.MaxSegments)
+            if(budget.TryReserve(geometry.Count))
                 result.AddRange(geometry.Select(x=>new StyledSegment(x,r.Color)));
         }
         timed.RemoveAll(x=>now>=x.start+x.rule.Delay+x.rule.Duration || !enabled.Contains(x.rule));

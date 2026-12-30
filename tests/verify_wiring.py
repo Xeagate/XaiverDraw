@@ -182,5 +182,18 @@ assert 'ImGui.ColorEdit4(' in style_ui and 'config.UltimateColors[key]=ImGui.Col
 assert 'UltimateVisualStyle.Preview(ultimate,territory,key,config.UltimateColors)' in style_ui and 'UltimateVisualStyle.Fit(' in style_ui
 assert 'ImGui.GetWindowDrawList()' in style_ui and 'ImGui.Dummy(size)' in style_ui
 assert all(token not in style_ui for token in ['WorldLines(', 'GetBackgroundDrawList','mapRecording.', 'config.Enabled', 'config.Rules', 'ManualFrame(', 'preview=true'])
-assert 'BmrReference.Lines(bmrSnapshot,local.Position.Y,DrawEngine.MaxSegments-ownLines.Length,out var renderedShapes)' in s and 'ownLines.Concat(bmrLines).ToArray()' in s and '完整顯示 {renderedShapes} 個' in s and 'bmrLines.Take(' not in s and 'frames.Draw(active && config.Enabled,client.TerritoryType,enabledRules' in s
+assert 'BmrReference.Lines(bmrSnapshot,local.Position.Y,ownBudget.BmrRemaining,out var renderedShapes)' in s and 'ownLines.Concat(bmrLines).ToArray()' in s and '完整顯示 {renderedShapes} 個' in s and 'bmrLines.Take(' not in s and 'frames.Draw(active && config.Enabled,client.TerritoryType,enabledRules' in s
 print('PASS isolated per-rule RGBA runtime color path and local-only transparent preview')
+
+# Complete independent shape prefix in production, no global line clipping.
+draw_flow=s.split('var ownBudget=new OutlineBudget();',1)[1].split('var ruleLines=ownLines.Concat(bmrLines).ToArray();',1)[0]
+sequence=['frames.Draw(', 'ultimateFrames.Draw(', 'UcobHazards.Frame(', 'UcobPartyShared.Frame(', 'UcobObjectives.Frame(', 'UcobPositionMarks.Frame(']
+assert [draw_flow.index(x) for x in sequence]==sorted(draw_flow.index(x) for x in sequence)
+assert draw_flow.count(',ownBudget)')==6
+assert 'customLines.Concat(builtinLines).Concat(hazardLines).Concat(extraLines).Concat(objectiveLines).Concat(positionLines).ToArray()' in draw_flow
+assert '.Take(DrawEngine.MaxSegments)' not in draw_flow and 'ownBudgetWarning=ownBudget.Warning' in draw_flow
+assert 'if(ownBudgetWarning is {} warning)WorldBudgetWarning(warning);' in s
+warning=s.split('void WorldBudgetWarning(',1)[1].split('void DrawSettings(',1)[0]
+assert 'ImGui.GetForegroundDrawList()' in warning and 'draw.AddText' in warning and 'draw.AddRectFilled' in warning
+assert not any(x in warning for x in ['ImGui.Begin(', 'Button(', 'SetNextWindow','config.', 'Target','ActionManager'])
+print('PASS independent native complete outline prefix in actual frame and passive warning; no partial line clipping')

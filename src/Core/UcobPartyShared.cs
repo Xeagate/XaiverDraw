@@ -36,12 +36,28 @@ public static class UcobPartyShared
         var set=keys.ToHashSet(StringComparer.Ordinal);return Catalog.Where(x=>set.Contains(x.Key));
     }
     public static IReadOnlyList<StyledSegment> Frame(bool enabled,uint zone,IEnumerable<UcobExtra> selection,
-        IReadOnlyList<UcobCastObservation> casts,IReadOnlyList<UcobPartyActor> party,ulong localId,IReadOnlyDictionary<string,uint>? colors=null)
+        IReadOnlyList<UcobCastObservation> casts,IReadOnlyList<UcobPartyActor> party,ulong localId,IReadOnlyDictionary<string,uint>? colors=null,OutlineBudget? budget=null)
     {
         if(!enabled||zone!=Territory)return [];
         var rules=selection.Where(Catalog.Contains).Distinct().ToArray();
+        budget??=new OutlineBudget();
         var result=new List<StyledSegment>();
-        void Circle(UcobExtra r,Vector3 center) => result.AddRange(DrawEngine.Geometry(r.Geometry,center,0).Select(s=>new StyledSegment(s,UltimateVisualStyle.Color(r.Key,r.Geometry.Color,colors))));
+        void Shape(UcobExtra r,Vector3 center,float direction=0)
+        {
+            var geometry=DrawEngine.Geometry(r.Geometry,center,direction);
+            if(budget.TryReserve(geometry.Count))
+                result.AddRange(geometry.Select(s=>new StyledSegment(s,UltimateVisualStyle.Color(r.Key,r.Geometry.Color,colors))));
+        }
+        void PartySet(UcobExtra r)
+        {
+            // The existing proof describes all eight spread circles as one set.
+            // Do not make a partially displayed roster look like an assignment.
+            var parts=party.Select(p=>DrawEngine.Geometry(r.Geometry,p.Position,0)).ToArray();
+            if(parts.Any(g=>g.Count==0))return;
+            if(budget.TryReserve(parts.Sum(g=>g.Count),parts.Length))
+                foreach(var geometry in parts)
+                    result.AddRange(geometry.Select(s=>new StyledSegment(s,UltimateVisualStyle.Color(r.Key,r.Geometry.Color,colors))));
+        }
         // Full 8-slot roster and identity required before any party overlay; no guessed/already missing actor.
         bool complete=party.Count==8&&localId!=0&&party.Any(p=>p.Id==localId)&&
             party.Select(p=>p.Id).Distinct().Count()==8&&party.Select(p=>p.EntityId).Distinct().Count()==8&&
@@ -53,7 +69,7 @@ public static class UcobPartyShared
             if(r.Trigger==UcobTrigger.Status)
             {
                 if(!complete)continue;
-                foreach(var p in party.Where(a=>a.Alive&&a.Statuses.Count==1&&a.Statuses[0].Thunderstruck))Circle(r,p.Position);
+                foreach(var p in party.Where(a=>a.Alive&&a.Statuses.Count==1&&a.Statuses[0].Thunderstruck))Shape(r,p.Position);
                 continue;
             }
             var matches=unique.Where(o=>o.Oid==r.CasterOid&&o.Cast.Action==r.Id&&o.Cast.Territory==zone).ToArray();
@@ -65,13 +81,13 @@ public static class UcobPartyShared
                 if(r.Trigger==UcobTrigger.SharedSelfCast)
                 {
                     if(c.TargetId!=c.ObjectId)continue;
-                    result.AddRange(DrawEngine.Geometry(r.Geometry,center,direction).Select(s=>new StyledSegment(s,UltimateVisualStyle.Color(r.Key,r.Geometry.Color,colors))));
+                    Shape(r,center,direction);
                 }
                 else if(complete&&party.All(p=>p.Alive)&&matches.Length==1&&c.NativeGeometry.Target==c.TargetId&&
                     party.Any(p=>p.Id==c.TargetId&&p.Position==c.TargetCenter))
-                    foreach(var p in party)Circle(r,p.Position);
+                    PartySet(r);
             }
         }
-        return result.Take(DrawEngine.MaxSegments).ToArray();
+        return result;
     }
 }
