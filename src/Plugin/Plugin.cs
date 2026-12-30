@@ -270,6 +270,7 @@ public sealed class Plugin : IDalamudPlugin
         var extraParty=extraRules.Any(r=>r.Trigger!=UcobTrigger.SharedSelfCast)?
             ReadUcobParty(extraRules.Any(r=>r.Trigger==UcobTrigger.Status),local!.GameObjectId):[];
         var extraLines=UcobPartyShared.Frame(extraRules.Length>0,client.TerritoryType,extraRules,extraCasts,extraParty,local?.GameObjectId??0,config.UltimateColors);
+        var ownLines=customLines.Concat(builtinLines).Concat(hazardLines).Concat(extraLines).Concat(objectiveLines).Concat(positionLines).Take(DrawEngine.MaxSegments).ToArray();
         IReadOnlyList<StyledSegment> bmrLines=[];
         bmrReferenceStatus=config.BmrReferenceEnabled?"等待絕巴哈進戰及 BMR 資料":"尚未啟用";
         if(BmrReference.Eligible(active,config.Enabled&&config.BmrReferenceEnabled&&config.EnabledUltimateDuties.Contains(BmrReference.Territory),
@@ -279,15 +280,14 @@ public sealed class Plugin : IDalamudPlugin
             {
                 if(BmrReference.TryRead(bmrReference.InvokeFunc(client.TerritoryType,local!.GameObjectId),client.TerritoryType,local.GameObjectId,out var bmrSnapshot))
                 {
-                    bmrReferenceStatus=$"BMR 已提供 {bmrSnapshot!.Shapes.Length} 個範圍輪廓";
-                    bmrLines=BmrReference.Lines(bmrSnapshot,local.Position.Y);
+                    bmrLines=BmrReference.Lines(bmrSnapshot,local.Position.Y,DrawEngine.MaxSegments-ownLines.Length,out var renderedShapes);
+                    bmrReferenceStatus=$"BMR 已提供 {bmrSnapshot!.Shapes.Length} 個範圍輪廓｜完整顯示 {renderedShapes} 個";
                 }
                 else bmrReferenceStatus="BMR 尚無目前有效資料";
             }
             catch(Exception){bmrReferenceStatus="BMR 未提供此參考介面";}
         }
-        var ownLines=customLines.Concat(builtinLines).Concat(hazardLines).Concat(extraLines).Concat(objectiveLines).Concat(positionLines).Take(DrawEngine.MaxSegments).ToArray();
-        var ruleLines=ownLines.Concat(bmrLines.Take(Math.Max(0,DrawEngine.MaxSegments-ownLines.Length))).ToArray();
+        var ruleLines=ownLines.Concat(bmrLines).ToArray();
         var manualLines=ManualLines(config.Manual,manualCenter,manualFacing);
         var draftLines=preview?ManualLines([manualDraftActive?ManualDraft():manualDraft],manualCenter,manualFacing):[];
         var currentMap=new MapIdentity(client.TerritoryType,client.MapId);

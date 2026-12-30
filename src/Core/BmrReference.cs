@@ -61,8 +61,14 @@ public static class BmrReference
     }
 
     public static IReadOnlyList<StyledSegment> Lines(Snapshot? snapshot,float y)
+        => Lines(snapshot,y,DrawEngine.MaxSegments,out _);
+
+    // Use a whole-shape prefix of the current frame. A clipped outline can look
+    // like a different mechanic, particularly a ring with a missing inner edge.
+    public static IReadOnlyList<StyledSegment> Lines(Snapshot? snapshot,float y,int segmentBudget,out int renderedShapes)
     {
-        if(snapshot is null||snapshot.Territory!=Territory||snapshot.Version!=1||snapshot.Player==0||
+        renderedShapes=0;
+        if(segmentBudget<0||segmentBudget>DrawEngine.MaxSegments||snapshot is null||snapshot.Territory!=Territory||snapshot.Version!=1||snapshot.Player==0||
             !In(y,-10000,10000)||snapshot.Shapes is null||snapshot.Shapes.Length>MaxShapes||
             snapshot.Shapes.Any(s=>s is null||!Valid(s)))return [];
         var result=new List<StyledSegment>();
@@ -79,8 +85,9 @@ public static class BmrReference
                 _=>new Rule(Territory,1,Shape.Rectangle,Width:s.HalfWidth*2,Length:s.Front+s.Back)
             };
             var lines=DrawEngine.Geometry(rule,center,s.Rotation);
-            if(result.Count+lines.Count>DrawEngine.MaxSegments)return [];
+            if(lines.Count==0 || result.Count+lines.Count>segmentBudget)break;
             result.AddRange(lines.Select(line=>new StyledSegment(line,ReferenceColor)));
+            renderedShapes++;
         }
         return result;
     }

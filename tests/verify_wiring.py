@@ -182,5 +182,5 @@ assert 'ImGui.ColorEdit4(' in style_ui and 'config.UltimateColors[key]=ImGui.Col
 assert 'UltimateVisualStyle.Preview(ultimate,territory,key,config.UltimateColors)' in style_ui and 'UltimateVisualStyle.Fit(' in style_ui
 assert 'ImGui.GetWindowDrawList()' in style_ui and 'ImGui.Dummy(size)' in style_ui
 assert all(token not in style_ui for token in ['WorldLines(', 'GetBackgroundDrawList','mapRecording.', 'config.Enabled', 'config.Rules', 'ManualFrame(', 'preview=true'])
-assert 'BmrReference.Lines(bmrSnapshot,local.Position.Y)' in s and 'frames.Draw(active && config.Enabled,client.TerritoryType,enabledRules' in s
+assert 'BmrReference.Lines(bmrSnapshot,local.Position.Y,DrawEngine.MaxSegments-ownLines.Length,out var renderedShapes)' in s and 'ownLines.Concat(bmrLines).ToArray()' in s and '完整顯示 {renderedShapes} 個' in s and 'bmrLines.Take(' not in s and 'frames.Draw(active && config.Enabled,client.TerritoryType,enabledRules' in s
 print('PASS isolated per-rule RGBA runtime color path and local-only transparent preview')

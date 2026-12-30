@@ -15,6 +15,12 @@ internal static class BmrReferenceTests
         check(BmrReference.TryRead(raw,733,123,out var actual),"BMR shape snapshot parses exact schema");
         check(actual!.Shapes.SequenceEqual(data.Shapes),"BMR shape coordinates exact");
         check(BmrReference.Lines(actual,5).Count==64+128+4+18,"BMR four primitive outlines");
+        var capped=BmrReference.Lines(data,5,65,out var complete);
+        check(capped.SequenceEqual(BmrReference.Lines(data with{Shapes=[circle]},5))&&complete==1,"BMR global cap preserves whole circle and suppresses clipped following ring");
+        check(BmrReference.Lines(data with{Shapes=[ring]},5,127,out complete).Count==0&&complete==0,"BMR global cap never paints partial ring");
+        check(BmrReference.Lines(data with{Shapes=[ring]},5,128,out complete).Count==128&&complete==1,"BMR exact ring budget retains both boundaries");
+        check(BmrReference.Lines(data,5,0,out complete).Count==0&&complete==0,"BMR exhausted global budget no shape");
+        check(BmrReference.Lines(data,5,DrawEngine.MaxSegments,out complete).SequenceEqual(BmrReference.Lines(data,5))&&complete==4,"BMR unrestricted frame unchanged");
         var rl=BmrReference.Lines(data with{Shapes=[rect]},5);
         check(Math.Abs(rl.Min(l=>l.Segment.A.X)-6)<.01f&&Math.Abs(rl.Max(l=>l.Segment.A.X)-25)<.01f,"BMR two-sided rectangle uses original front/back and rotation");
         check(rl.All(l=>l.Color==BmrReference.ReferenceColor&&Math.Abs(l.Segment.A.Y-5.04f)<.01f),"BMR distinct reference color and plane");
