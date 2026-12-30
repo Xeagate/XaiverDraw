@@ -50,6 +50,7 @@ public sealed class Plugin : IDalamudPlugin
     readonly Config config;
     readonly ICallGateSubscriber<uint,ulong,string> bmrReference;
     string bmrReferenceStatus="尚未啟用";
+    string? ownBudgetWarning;
     readonly WorkspaceNavigation navigation=new();
     float workspaceFontSize=16;
     GlassLook glass=null!;
@@ -245,8 +246,9 @@ public sealed class Plugin : IDalamudPlugin
         if(selected!=0 && anchor is null) selected=0;
         var manualCenter=anchor?.Center??center;
         var manualFacing=anchor?.Facing??facing;
-        var customLines=frames.Draw(active && config.Enabled,client.TerritoryType,enabledRules,actors,center,facing,elapsed.Elapsed.TotalSeconds);
-        var builtinLines=ultimateFrames.Draw(active && config.Enabled,client.TerritoryType,builtinRules,actors,center,facing,elapsed.Elapsed.TotalSeconds);
+        var ownBudget=new OutlineBudget();
+        var customLines=frames.Draw(active && config.Enabled,client.TerritoryType,enabledRules,actors,center,facing,elapsed.Elapsed.TotalSeconds,ownBudget);
+        var builtinLines=ultimateFrames.Draw(active && config.Enabled,client.TerritoryType,builtinRules,actors,center,facing,elapsed.Elapsed.TotalSeconds,ownBudget);
         var hazardRules=UcobHazards.Active(active&&config.Enabled&&ultimate.Error is null,client.TerritoryType,inDuty,
             condition[ConditionFlag.InCombat],config.EnabledUltimateDuties,config.EnabledUcobHazards).ToArray();
         var objectiveRules=UcobObjectives.Active(active&&config.Enabled&&ultimate.Error is null,client.TerritoryType,inDuty,
@@ -264,13 +266,14 @@ public sealed class Plugin : IDalamudPlugin
                 try{if(ReadUcobEvent(ev,client.TerritoryType) is {} sample)hazardSamples.Add(sample);}catch(Exception){}
             }
         }
-        var hazardLines=UcobHazards.Frame(hazardRules.Length>0,client.TerritoryType,hazardRules,hazardSamples,config.UltimateColors);
-        var objectiveLines=UcobObjectives.Frame(objectiveRules.Length>0,client.TerritoryType,objectiveRules,hazardSamples,config.UltimateColors);
-        var positionLines=UcobPositionMarks.Frame(positionRules.Length>0,client.TerritoryType,positionRules,hazardSamples,config.UltimateColors);
+        var hazardLines=UcobHazards.Frame(hazardRules.Length>0,client.TerritoryType,hazardRules,hazardSamples,config.UltimateColors,ownBudget);
         var extraParty=extraRules.Any(r=>r.Trigger!=UcobTrigger.SharedSelfCast)?
             ReadUcobParty(extraRules.Any(r=>r.Trigger==UcobTrigger.Status),local!.GameObjectId):[];
-        var extraLines=UcobPartyShared.Frame(extraRules.Length>0,client.TerritoryType,extraRules,extraCasts,extraParty,local?.GameObjectId??0,config.UltimateColors);
-        var ownLines=customLines.Concat(builtinLines).Concat(hazardLines).Concat(extraLines).Concat(objectiveLines).Concat(positionLines).Take(DrawEngine.MaxSegments).ToArray();
+        var extraLines=UcobPartyShared.Frame(extraRules.Length>0,client.TerritoryType,extraRules,extraCasts,extraParty,local?.GameObjectId??0,config.UltimateColors,ownBudget);
+        var objectiveLines=UcobObjectives.Frame(objectiveRules.Length>0,client.TerritoryType,objectiveRules,hazardSamples,config.UltimateColors,ownBudget);
+        var positionLines=UcobPositionMarks.Frame(positionRules.Length>0,client.TerritoryType,positionRules,hazardSamples,config.UltimateColors,ownBudget);
+        var ownLines=customLines.Concat(builtinLines).Concat(hazardLines).Concat(extraLines).Concat(objectiveLines).Concat(positionLines).ToArray();
+        ownBudgetWarning=ownBudget.Warning;
         IReadOnlyList<StyledSegment> bmrLines=[];
         bmrReferenceStatus=config.BmrReferenceEnabled?"等待絕巴哈進戰及 BMR 資料":"尚未啟用";
         if(BmrReference.Eligible(active,config.Enabled&&config.BmrReferenceEnabled&&config.EnabledUltimateDuties.Contains(BmrReference.Territory),
@@ -280,7 +283,7 @@ public sealed class Plugin : IDalamudPlugin
             {
                 if(BmrReference.TryRead(bmrReference.InvokeFunc(client.TerritoryType,local!.GameObjectId),client.TerritoryType,local.GameObjectId,out var bmrSnapshot))
                 {
-                    bmrLines=BmrReference.Lines(bmrSnapshot,local.Position.Y,DrawEngine.MaxSegments-ownLines.Length,out var renderedShapes);
+                    bmrLines=BmrReference.Lines(bmrSnapshot,local.Position.Y,ownBudget.BmrRemaining,out var renderedShapes);
                     bmrReferenceStatus=$"BMR 已提供 {bmrSnapshot!.Shapes.Length} 個範圍輪廓｜完整顯示 {renderedShapes} 個";
                 }
                 else bmrReferenceStatus="BMR 尚無目前有效資料";
@@ -301,6 +304,7 @@ public sealed class Plugin : IDalamudPlugin
         if(!window) {record=false;mapCapture=false;fightEnabled=false;livePlayerNames.Clear();actorSearch="";}
         if(!active) return;
         WorldLines(ruleLines);
+        if(ownBudgetWarning is {} warning)WorldBudgetWarning(warning);
         if(window && manualWorld) WorldLines(manualLines);
         if(window && preview) WorldLines(draftLines);
     }
@@ -500,6 +504,19 @@ public sealed class Plugin : IDalamudPlugin
                 float.IsFinite(a.X) && float.IsFinite(a.Y) && float.IsFinite(b.X) && float.IsFinite(b.Y))
                 draw.AddLine(a,b,l.Color,2.5f);
         }
+    }
+    // Draw-only, non-interactive, only when proven native outlines were omitted.
+    void WorldBudgetWarning(string warning)
+    {
+        var viewport=ImGui.GetMainViewport();
+        var size=ImGui.CalcTextSize(warning);
+        if(!float.IsFinite(size.X)||!float.IsFinite(size.Y)||!float.IsFinite(viewport.WorkSize.X)||!float.IsFinite(viewport.WorkSize.Y)||
+            size.X+24>viewport.WorkSize.X||size.Y+34>viewport.WorkSize.Y)return;
+        var pos=viewport.WorkPos+new Vector2((viewport.WorkSize.X-size.X)*.5f,18);
+        if(!float.IsFinite(pos.X)||!float.IsFinite(pos.Y))return;
+        var draw=ImGui.GetForegroundDrawList();
+        draw.AddRectFilled(pos-new Vector2(8,4),pos+size+new Vector2(8,4),0xE8000000,5);
+        draw.AddText(pos,0xFF80D6FF,warning);
     }
     void DrawSettings(bool active,Vector3 center,List<Cast> actors,IReadOnlyList<MapActor> markers,MapIdentity currentMap,IReadOnlyList<StyledSegment> rules,IReadOnlyList<StyledSegment> manual,IReadOnlyList<StyledSegment> draft)
     {
@@ -735,6 +752,7 @@ public sealed class Plugin : IDalamudPlugin
         Section("回放微調（只改草稿）");
         ImGui.TextWrapped($"區域 {r.Territory}／技能 {r.Action}；使用錄製讀條重算，沒有觀察就不顯示。原始輪廓及範本不變。");
         ImGui.Checkbox("同時顯示原始錄製輪廓",ref replayOriginal);
+        ImGui.TextWrapped("錄製輪廓僅保留當時實際顯示的部分，不代表全場危害。");
         int sh=(int)r.Shape;FieldLabel("形狀");if(ImGui.Combo("##replay-shape",ref sh,Shapes,Shapes.Length))r=r with{Shape=(Shape)sh};
         float Edit(string name,float value){FieldLabel(name);ImGui.InputFloat("##"+name,ref value);return value;}
         string title=r.Label;FieldLabel("草稿名稱");if(ImGui.InputText("##replay-label",ref title,128))r=r with{Label=CleanLabel(title)};
@@ -839,6 +857,7 @@ public sealed class Plugin : IDalamudPlugin
         if(ImGui.Checkbox("啟用讀條規則",ref enabled)){config.Enabled=enabled;Save();}
         FlowNext();ImGui.TextWrapped(active?$"目前區域 ID：{client.TerritoryType}｜敵方 NPC：{observedNpcCount}":"未連線／轉區：離線設計預覽");
         ImGui.TextWrapped("僅視覺預覽，不是正式傷害判定；無自動操作。");
+        if(active&&ownBudgetWarning is {} warning)ColoredWrap(Palette.Color(Palette.Warning),warning);
     }
     bool DashboardInDuty()=>condition[ConditionFlag.BoundByDuty]||condition[ConditionFlag.BoundByDuty56]||condition[ConditionFlag.BoundByDuty95];
     ModuleSelectionStatus DashboardModules()=>WorkspaceDashboard.Summarize(ultimate,config.Enabled,config.EnabledUltimateDuties,UltimateSelection);
@@ -868,6 +887,7 @@ public sealed class Plugin : IDalamudPlugin
             var summary=DashboardModules();
             CenteredHomeText($"全域讀條：{(config.Enabled?"啟用":"停用")}｜已選 {summary.RulesSelected}/{summary.RulesTotal}｜{(active?$"區域 {client.TerritoryType}":"等待遊戲資料")}",1,Palette.Packed(Palette.Muted));
             CenteredHomeText("內建機制非完整覆蓋；詳細狀態與全域開關請見設定。",1,Palette.Packed(Palette.Muted));
+            if(active&&ownBudgetWarning is {} warning)ColoredWrap(Palette.Color(Palette.Warning),warning);
         }
         finally{ImGui.PopStyleVar();}
         // No fixed-height child: the original native window scrolls naturally at larger DPI and smaller heights.

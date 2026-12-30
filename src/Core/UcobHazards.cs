@@ -31,19 +31,21 @@ public static class UcobHazards
         var set=keys.ToHashSet(StringComparer.Ordinal);
         return Catalog.Where(h=>set.Contains(h.Key));
     }
-    public static IReadOnlyList<StyledSegment> Frame(bool enabled,uint zone,IEnumerable<UcobHazard> rules,IEnumerable<UcobEventSample> samples,IReadOnlyDictionary<string,uint>? colors=null)
+    public static IReadOnlyList<StyledSegment> Frame(bool enabled,uint zone,IEnumerable<UcobHazard> rules,IEnumerable<UcobEventSample> samples,IReadOnlyDictionary<string,uint>? colors=null,OutlineBudget? budget=null)
     {
         if(!enabled||zone!=Territory)return [];
         var selected=rules.Where(Catalog.Contains).Distinct().ToDictionary(h=>h.Oid);
         var observed=samples.Take(MaxObjects).ToArray();
         var unique=observed.GroupBy(s=>s.Id).Where(g=>g.Count()==1).Select(g=>g.Single());
+        budget??=new OutlineBudget();
         var result=new List<StyledSegment>();
         foreach(var s in unique)
         {
             if(!s.ValidFor(zone)||!selected.TryGetValue(s.Oid,out var rule))continue;
             // A fresh snapshot every draw, no retained actors, no predictive spawns or paths.
             var shape=new Rule(Territory,1,Shape.Circle,Radius:rule.Radius,Color:UltimateVisualStyle.Color(rule.Key,0xFF67A4FF,colors));
-            result.AddRange(DrawEngine.Geometry(shape,s.Center,0).Select(x=>new StyledSegment(x,shape.Color)));
+            var geometry=DrawEngine.Geometry(shape,s.Center,0);
+            if(budget.TryReserve(geometry.Count))result.AddRange(geometry.Select(x=>new StyledSegment(x,shape.Color)));
         }
         return result;
     }
