@@ -121,7 +121,7 @@ public static class MapFieldWaymarks
         => active&&before.Territory>0&&before.MapId>0&&before==after;
 }
 public sealed record MapFrame(MapIdentity Identity,double Seconds,IReadOnlyList<MapActor> Actors,IReadOnlyList<Cast> Casts,IReadOnlyList<StyledSegment> Rules,
-    IReadOnlyList<MapWaymark>? Waymarks=null);
+    IReadOnlyList<MapWaymark>? Waymarks=null,IReadOnlyList<MapTargetSign>? TargetSigns=null);
 public sealed class MapRecording
 {
     public const int Capacity=900, MaxActors=80, MaxCasts=64, MaxReplaySegments=1024;
@@ -140,7 +140,7 @@ public sealed class MapRecording
         => actor.Valid && (!actor.Dead||dead||actor.Kind==ActorKind.Self) && (actor.Kind switch
         {ActorKind.Self=>true,ActorKind.Party=>party,ActorKind.Hostile=>hostile,ActorKind.OtherPlayer=>otherPlayers,ActorKind.FriendlyNpc=>friendlyNpc,_=>false});
     public void Clear()=>frames.Clear();
-    public bool Capture(bool enabled,MapIdentity id,double now,IEnumerable<MapActor> actors,IEnumerable<Cast> casts,IEnumerable<StyledSegment> rules,IEnumerable<MapWaymark>? waymarks=null)
+    public bool Capture(bool enabled,MapIdentity id,double now,IEnumerable<MapActor> actors,IEnumerable<Cast> casts,IEnumerable<StyledSegment> rules,IEnumerable<MapWaymark>? waymarks=null,IEnumerable<MapTargetSign>? targetSigns=null)
     {
         if(!enabled||id.Territory==0||id.MapId==0||!double.IsFinite(now)||now<0)return false;
         if(frames.Count>0)
@@ -149,9 +149,10 @@ public sealed class MapRecording
             if(now<last.Seconds)return false;
             if(last.Identity==id&&now-last.Seconds<Interval-1e-6)return false;
         }
-        frames.Add(new(id,now,Normalize(actors),casts.Where(c=>c.Territory==id.Territory&&c.Casting&&c.NativeAction&&c.Enemy&&c.ObjectId!=0&&
+        var normalizedActors=Normalize(actors);
+        frames.Add(new(id,now,normalizedActors,casts.Where(c=>c.Territory==id.Territory&&c.Casting&&c.NativeAction&&c.Enemy&&c.ObjectId!=0&&
             DrawEngine.IsFinite(c.Center)&&float.IsFinite(c.Facing)&&float.IsFinite(c.Current)&&float.IsFinite(c.Total)&&c.Current>=0&&c.Current<c.Total)
-            .DistinctBy(c=>c.ObjectId).Take(MaxCasts).ToArray(),rules.Where(r=>DrawEngine.IsFinite(r.Segment.A)&&DrawEngine.IsFinite(r.Segment.B)).Take(MaxReplaySegments).ToArray(),MapFieldWaymarks.Normalize(waymarks)));
+            .DistinctBy(c=>c.ObjectId).Take(MaxCasts).ToArray(),rules.Where(r=>DrawEngine.IsFinite(r.Segment.A)&&DrawEngine.IsFinite(r.Segment.B)).Take(MaxReplaySegments).ToArray(),MapFieldWaymarks.Normalize(waymarks),MapTargetSigns.NormalizeVisible(targetSigns,normalizedActors)));
         if(frames.Count>Capacity)frames.RemoveAt(0);
         return true;
     }

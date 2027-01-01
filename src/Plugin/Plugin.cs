@@ -35,6 +35,8 @@ public sealed class Config : IPluginConfiguration
     public float Zoom { get; set; } = 4;
     public bool ShowFieldWaymarks {get;set;}
     public bool RecordFieldWaymarks {get;set;}
+    public bool ShowTargetSigns {get;set;}
+    public bool RecordTargetSigns {get;set;}
     public float FieldWaymarkSize {get;set;}=MapFieldWaymarks.DefaultSize;
     public int Theme { get; set; } = 0; // legacy 0.1.5–0.1.7 palette index
     public string? GlassFamily {get;set;}
@@ -307,10 +309,15 @@ public sealed class Plugin : IDalamudPlugin
         var fieldWaymarkSnapshot=NativeWaymarkReader.Read(mapActive&&window&&!replay&&inWaymarkDuty&&(config.ShowFieldWaymarks||recordWaymarks),
             currentMap,()=>new MapIdentity(client.TerritoryType,client.MapId),WaymarkContext);
         var fieldWaymarks=config.ShowFieldWaymarks?fieldWaymarkSnapshot??[]:[];
+        bool recordTargetSigns=config.RecordTargetSigns&&fightEnabled&&!fightPaused;
+        var targetSignRaw=NativeTargetSignReader.Read(mapActive&&window&&!replay&&inWaymarkDuty&&(config.ShowTargetSigns||recordTargetSigns),
+            currentMap,()=>new MapIdentity(client.TerritoryType,client.MapId),WaymarkContext);
+        var targetSigns=config.ShowTargetSigns?MapTargetSigns.Visible(MapTargetSigns.Bind(targetSignRaw,visibleMarkers)):[]; 
+        var targetSignLog=recordTargetSigns?MapTargetSigns.Bind(targetSignRaw,visibleMarkers,logActorsOnly:true):null;
         var seen=(fightEnabled && !fightPaused && mapActive && window)?Observe(observed):[];
-        fight.Update(mapActive && window && fightEnabled,fightPaused,dutyOnly,condition[ConditionFlag.BoundByDuty]||condition[ConditionFlag.BoundByDuty56]||condition[ConditionFlag.BoundByDuty95],condition[ConditionFlag.InCombat],currentMap,elapsed.Elapsed.TotalSeconds,seen,recordWaymarks?fieldWaymarkSnapshot:null);
-        mapRecording.Capture(mapActive && window && mapCapture && !replay,currentMap,elapsed.Elapsed.TotalSeconds,visibleMarkers,actors,ruleLines,fieldWaymarks);
-        if(window) DrawSettings(mapActive,center,actors,visibleMarkers,currentMap,ruleLines,manualLines,draftLines,fieldWaymarks);
+        fight.Update(mapActive && window && fightEnabled,fightPaused,dutyOnly,condition[ConditionFlag.BoundByDuty]||condition[ConditionFlag.BoundByDuty56]||condition[ConditionFlag.BoundByDuty95],condition[ConditionFlag.InCombat],currentMap,elapsed.Elapsed.TotalSeconds,seen,recordWaymarks?fieldWaymarkSnapshot:null,targetSignLog);
+        mapRecording.Capture(mapActive && window && mapCapture && !replay,currentMap,elapsed.Elapsed.TotalSeconds,visibleMarkers,actors,ruleLines,fieldWaymarks,targetSigns);
+        if(window) DrawSettings(mapActive,center,actors,visibleMarkers,currentMap,ruleLines,manualLines,draftLines,fieldWaymarks,targetSigns);
         if(!window) {preview=false;manualWorld=false;}
         if(!active) manualWorld=false;
         if(!window) {record=false;mapCapture=false;fightEnabled=false;livePlayerNames.Clear();actorSearch="";}
@@ -530,7 +537,7 @@ public sealed class Plugin : IDalamudPlugin
         draw.AddRectFilled(pos-new Vector2(8,4),pos+size+new Vector2(8,4),0xE8000000,5);
         draw.AddText(pos,0xFF80D6FF,warning);
     }
-    void DrawSettings(bool active,Vector3 center,List<Cast> actors,IReadOnlyList<MapActor> markers,MapIdentity currentMap,IReadOnlyList<StyledSegment> rules,IReadOnlyList<StyledSegment> manual,IReadOnlyList<StyledSegment> draft,IReadOnlyList<MapWaymark> fieldWaymarks)
+    void DrawSettings(bool active,Vector3 center,List<Cast> actors,IReadOnlyList<MapActor> markers,MapIdentity currentMap,IReadOnlyList<StyledSegment> rules,IReadOnlyList<StyledSegment> manual,IReadOnlyList<StyledSegment> draft,IReadOnlyList<MapWaymark> fieldWaymarks,IReadOnlyList<MapTargetSign> targetSigns)
     {
         if(glass.Family.Id!=config.GlassFamily||glass.Light!=config.GlassDay||glass.Density!=config.GlassDensity)
             glass=GlassCatalog.Resolve(config.GlassFamily,config.GlassDay,config.GlassDensity);
@@ -560,12 +567,12 @@ public sealed class Plugin : IDalamudPlugin
                     {
                         ImGui.TableSetupColumn("地圖",ImGuiTableColumnFlags.WidthStretch,2);
                         ImGui.TableSetupColumn("角色",ImGuiTableColumnFlags.WidthStretch,1);
-                        ImGui.TableNextColumn();DrawMap(active,center,actors,markers,currentMap,rules,manual,draft,fieldWaymarks);
+                        ImGui.TableNextColumn();DrawMap(active,center,actors,markers,currentMap,rules,manual,draft,fieldWaymarks,targetSigns);
                         ImGui.TableNextColumn();if(ImGui.BeginChild("actor-scroll",new Vector2(0,ReadingLayout.PanelHeight(ImGui.GetContentRegionAvail().Y,ImGui.GetFontSize(),true)),false)){MatchChildReadingScale();DrawActorPanel();}ImGui.EndChild();ImGui.EndTable();
                     }
                     else
                     {
-                        DrawMap(active,center,actors,markers,currentMap,rules,manual,draft,fieldWaymarks);
+                        DrawMap(active,center,actors,markers,currentMap,rules,manual,draft,fieldWaymarks,targetSigns);
                         if(ImGui.BeginChild("actor-scroll-stacked",new Vector2(0,ReadingLayout.PanelHeight(ImGui.GetContentRegionAvail().Y,ImGui.GetFontSize(),false)),true)){MatchChildReadingScale();DrawActorPanel();}
                         ImGui.EndChild();
                     }
@@ -603,7 +610,7 @@ public sealed class Plugin : IDalamudPlugin
         }
         catch(Exception){mapProjection=null;mapTexture=null;mapNote="示意圖：遊戲地圖資料或紋理讀取失敗。";}
     }
-    void DrawMap(bool active,Vector3 center,List<Cast> actors,IReadOnlyList<MapActor> markers,MapIdentity currentMap,IReadOnlyList<StyledSegment> rules,IReadOnlyList<StyledSegment> manual,IReadOnlyList<StyledSegment> draft,IReadOnlyList<MapWaymark> fieldWaymarks)
+    void DrawMap(bool active,Vector3 center,List<Cast> actors,IReadOnlyList<MapActor> markers,MapIdentity currentMap,IReadOnlyList<StyledSegment> rules,IReadOnlyList<StyledSegment> manual,IReadOnlyList<StyledSegment> draft,IReadOnlyList<MapWaymark> fieldWaymarks,IReadOnlyList<MapTargetSign> targetSigns)
     {
         Section("即時地圖","本機觀察與回放");
         ImGui.TextWrapped("僅顯示已載入的角色與地圖，不推測未來機制。");
@@ -620,7 +627,7 @@ public sealed class Plugin : IDalamudPlugin
                 FieldLabel("回放時間軸（每格一筆觀察）");ImGui.SliderInt("##回放時間軸",ref replayIndex,0,mapRecording.Frames.Count-1);
                 if(mapRecording.At(replayIndex) is {} frame)
                 {
-                    currentMap=frame.Identity;markers=frame.Actors;rules=frame.Rules;manual=[];draft=[];fieldWaymarks=frame.Waymarks??[];
+                    currentMap=frame.Identity;markers=frame.Actors;rules=frame.Rules;manual=[];draft=[];fieldWaymarks=frame.Waymarks??[];targetSigns=frame.TargetSigns??[];
                     actors=frame.Casts.ToList();
                     center=frame.Actors.FirstOrDefault(a=>a.Kind==ActorKind.Self)?.Position??Vector3.Zero;
                     ImGui.Text($"回放：區域 {currentMap.Territory}／地圖 {currentMap.MapId}　{frame.Seconds-mapRecording.Frames[0].Seconds:F1} 秒");
@@ -664,6 +671,9 @@ public sealed class Plugin : IDalamudPlugin
             FieldLabel("場標大小");if(ImGui.SliderFloat("##場標大小",ref markerSize,MapFieldWaymarks.MinSize,MapFieldWaymarks.MaxSize,"%.0f")){config.FieldWaymarkSize=MapFieldWaymarks.Size(markerSize);Save();}
             ImGui.TextWrapped(replay?"場標僅顯示此錄製畫面當時已觀察的資料。":"唯讀顯示目前副本已放置的場標；不放置、不移除，也不代表安全位置。");
         }
+        bool showTargetSigns=config.ShowTargetSigns;
+        if(ImGui.Checkbox("角色目標標記（攻擊／束縛／禁止／圖形）",ref showTargetSigns)){config.ShowTargetSigns=showTargetSigns;Save();}
+        if(showTargetSigns)ImGui.TextWrapped(replay?"只顯示此錄製畫面當時已辨識的目標標記。":"僅顯示目前已觀察角色身上的原生標記；不選敵、不放置或移除標記。");
         ImGui.Checkbox("倒下角色",ref showDead);FlowNext();ImGui.Checkbox("標籤",ref showLabels);FlowNext();ImGui.Checkbox("朝向",ref showFacing);
         ImGui.TextWrapped($"已觀察：自己 {markers.Count(a=>a.Kind==ActorKind.Self)}｜隊友 {markers.Count(a=>a.Kind==ActorKind.Party)}｜敵人 {markers.Count(a=>a.Kind==ActorKind.Hostile)}｜附近玩家 {markers.Count(a=>a.Kind==ActorKind.OtherPlayer)}｜友方／中立 NPC {markers.Count(a=>a.Kind==ActorKind.FriendlyNpc)}");
         if(!replay&&mapSourceCount>markers.Count)ImGui.TextWrapped($"本機共有 {mapSourceCount} 個符合條件的已載入物件，地圖上限 {MapRecording.MaxActors}，優先自己／隊友／敵方。");
@@ -739,7 +749,7 @@ public sealed class Plugin : IDalamudPlugin
             dl.AddText(ImGui.GetFont(),ImGui.GetFontSize(),point-extent*.5f,0xFFFFFFFF,label);
             waymarksShown++;
         }
-        int shown=0;
+        int shown=0,targetSignsShown=0;
         foreach(var marker in markers)
         {
             if(!MapMarkerVisible(marker))continue;
@@ -756,6 +766,21 @@ public sealed class Plugin : IDalamudPlugin
             else dl.AddCircleFilled(p,5,col,20);
             if(showFacing){var d=new Vector2(MathF.Sin(marker.Facing),MathF.Cos(marker.Facing));dl.AddLine(p,p+d*13,col,2);}
             if(marker.Id==selected && !replay)dl.AddCircle(p,10,0xFFFFFFFF,20,1.5f);
+            if(config.ShowTargetSigns&&(replay||active))
+            {
+                var labels=targetSigns.Where(s=>s.Valid&&s.TargetId==marker.Id).Select(s=>s.Label).ToArray();
+                if(labels.Length>0)
+                {
+                    string badge=string.Join("／",labels);
+                    var extent=ImGui.CalcTextSize(badge);var bp=p-new Vector2(extent.X*.5f,extent.Y+11);
+                    if(float.IsFinite(bp.X)&&float.IsFinite(bp.Y)){
+                        dl.AddRectFilled(bp-new Vector2(3,2),bp+extent+new Vector2(3,2),0xE8201620,3);
+                        dl.AddRect(bp-new Vector2(3,2),bp+extent+new Vector2(3,2),0xFF85D8FF,3,ImDrawFlags.None,1.5f);
+                        dl.AddText(ImGui.GetFont(),ImGui.GetFontSize(),bp,0xFFFFFFFF,badge);
+                        targetSignsShown+=labels.Length;
+                    }
+                }
+            }
             if(showLabels)
             {
                 string label=DisplayActorName(marker)+(marker.Casting&&marker.Kind==ActorKind.Hostile?$" 技能 {marker.Action}":"");
@@ -767,6 +792,7 @@ public sealed class Plugin : IDalamudPlugin
         dl.PopClipRect();
         dl.AddRect(pos,end,Palette.Packed(Palette.Border),8);
         ImGui.TextWrapped($"區域 {currentMap.Territory}｜Map {currentMap.MapId}｜{layerNote}");
+        if(config.ShowTargetSigns)ImGui.TextWrapped($"目標標記：顯示 {targetSignsShown}／{targetSigns.Count} 個已辨識標記");
         if(config.ShowFieldWaymarks)ImGui.TextWrapped($"場標：顯示 {waymarksShown}／{fieldWaymarks.Count} 個已觀察標點（非安全提示）");
         ImGui.TextWrapped($"畫布內 {shown} 個標記，已啟用篩選 {markers.Count(MapMarkerVisible)} 個；若標記在畫布外可縮放至已觀察角色。");
         ImGui.TextWrapped("綠三角＝自己、藍方形＝隊友、紅圓＝敵方、紫菱形＝附近玩家、金色空心圓＝友方／中立 NPC。");
@@ -994,7 +1020,7 @@ public sealed class Plugin : IDalamudPlugin
         }
     }
     static bool MatchesText(string text,string filter)=>string.IsNullOrWhiteSpace(filter)||text.Contains(filter,StringComparison.OrdinalIgnoreCase);
-    static string KindName(FightKind k)=>k switch{FightKind.CastStart=>"讀條開始",FightKind.CastVisible=>"首次看到讀條",FightKind.CastStop=>"讀條停止",FightKind.StatusGain=>"狀態新增",FightKind.StatusLoss=>"狀態消失",FightKind.Death=>"倒下",FightKind.Revive=>"復原",FightKind.WaymarkPlaced=>"場標新增",FightKind.WaymarkMoved=>"場標移動",FightKind.WaymarkRemoved=>"場標移除",_=>"未確認"};
+    static string KindName(FightKind k)=>k switch{FightKind.CastStart=>"讀條開始",FightKind.CastVisible=>"首次看到讀條",FightKind.CastStop=>"讀條停止",FightKind.StatusGain=>"狀態新增",FightKind.StatusLoss=>"狀態消失",FightKind.Death=>"倒下",FightKind.Revive=>"復原",FightKind.WaymarkPlaced=>"場標新增",FightKind.WaymarkMoved=>"場標移動",FightKind.WaymarkRemoved=>"場標移除",FightKind.TargetSignPlaced=>"目標標記新增",FightKind.TargetSignChanged=>"目標標記換人",FightKind.TargetSignRemoved=>"目標標記移除",_=>"未確認"};
     void DrawFightLog(bool active)
     {
         Section("戰鬥記錄","篩選與本機匯出");
@@ -1002,14 +1028,17 @@ public sealed class Plugin : IDalamudPlugin
         ImGui.Checkbox("啟用記錄",ref fightEnabled);FlowNext();ImGui.Checkbox("僅副本",ref dutyOnly);FlowNext();ImGui.Checkbox("暫停",ref fightPaused);
         bool recordFieldWaymarks=config.RecordFieldWaymarks;
         if(ImGui.Checkbox("記錄場標變更",ref recordFieldWaymarks)){config.RecordFieldWaymarks=recordFieldWaymarks;Save();}
+        bool recordSigns=config.RecordTargetSigns;
+        if(ImGui.Checkbox("記錄角色目標標記變更",ref recordSigns)){config.RecordTargetSigns=recordSigns;Save();}
+        if(recordSigns)ImGui.TextWrapped("僅本人、隊友及已觀察敵人；原生槽位空白才判定移除，目標失聯不當作移除。");
         if(recordFieldWaymarks)ImGui.TextWrapped("只記錄連續、有效副本場標快照間的新增、位置變更及移除；初次觀察、回放、暫停、轉場與失聯不產生事件。");
         ImGui.TextWrapped($"目前：{WorkspaceDashboard.FightRecord(fightEnabled,fightPaused,dutyOnly,active,DashboardInDuty())}｜戰鬥段落 {fight.Pulls.Count}｜已觀察事件 {fight.Events.Count}");
         ImGui.Checkbox("自動捲動",ref autoScroll);FlowNext();if(ImGui.Button("跳到最新")){jumpLatest=true;pullFilter=-1;}
         FlowNext();if(ImGui.Button("清空戰鬥記錄"))ImGui.OpenPopup("清空記錄?");
         if(ImGui.BeginPopupModal("清空記錄?")){MatchChildReadingScale();ImGui.Text("清除本機記憶體記錄？");if(ImGui.Button("清除")){fight.Clear();pullFilter=-1;ImGui.CloseCurrentPopup();}FlowNext();if(ImGui.Button("取消"))ImGui.CloseCurrentPopup();ImGui.EndPopup();}
-        string[] categories=["全部","讀條","狀態","生死","場地標點"];
+        string[] categories=["全部","讀條","狀態","生死","場地標點","角色目標標記"];
         int category=categoryFilter+1;FieldLabel("事件分類");if(ImGui.Combo("##事件分類",ref category,categories,categories.Length)){categoryFilter=category-1;kindFilter=-1;}
-        string[] eventKinds=["全部","讀條開始","首次看到讀條","讀條停止","狀態新增","狀態消失","倒下","復原","場標新增","場標移動","場標移除"];
+        string[] eventKinds=["全部","讀條開始","首次看到讀條","讀條停止","狀態新增","狀態消失","倒下","復原","場標新增","場標移動","場標移除","目標標記新增","目標標記換人","目標標記移除"];
         int kind=kindFilter+1;FieldLabel("事件種類");if(ImGui.Combo("##事件種類",ref kind,eventKinds,eventKinds.Length))kindFilter=kind-1;
         FieldLabel("來源、目標或技能／狀態 ID");ImGui.InputText("##來源、目標或技能／狀態 ID",ref fightSearch,128);
         ImGui.TextWrapped("表格時間為段落起始後秒數；匯出保留本次外掛工作階段的單調時間。");

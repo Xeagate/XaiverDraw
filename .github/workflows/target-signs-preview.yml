@@ -1,0 +1,39 @@
+name: Validate Draw 0.1.25 target sign candidate
+on:
+  push:
+    branches: [preview/target-signs-025]
+permissions:
+  contents: read
+jobs:
+  Validate:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+      - name: Core tests
+        run: dotnet run --project tests/Draw.Tests.csproj -c Release
+      - name: Original ultimate data pack tests
+        run: dotnet run --project tools/UltimatePackTests/UltimatePack.Tests.csproj -c Release -- src/Core/UltimatePack
+      - name: Wiring audit
+        run: python -X utf8 tests/verify_wiring.py
+      - name: API15 references
+        run: |
+          Invoke-WebRequest -Uri https://goatcorp.github.io/dalamud-distrib/latest.zip -OutFile latest.zip
+          Expand-Archive -Force latest.zip -DestinationPath "$env:AppData\XIVLauncher\addon\Hooks\dev"
+      - name: Build candidate
+        run: dotnet build src/Plugin/XaiverDraw.csproj -c Release
+      - name: Verify actual candidate package
+        run: |
+          python -X utf8 tests/verify_package.py src/Plugin/bin/Release/XaiverDraw/latest.zip 0.1.25.0
+          Get-FileHash src/Plugin/bin/Release/XaiverDraw/latest.zip -Algorithm SHA256 | Format-List
+          python -X utf8 -c "import pathlib, zipfile; z=zipfile.ZipFile('src/Plugin/bin/Release/XaiverDraw/latest.zip'); assert z.read('Target-Signs.md')==pathlib.Path('docs/target-signs.md').read_bytes(); print('PASS exact candidate source evidence')"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: XaiverDraw-0.1.25-DEV-TEST-NOT-A-RELEASE
+          path: src/Plugin/bin/Release/XaiverDraw/latest.zip
+          if-no-files-found: error
+          retention-days: 7

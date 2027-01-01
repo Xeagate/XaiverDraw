@@ -204,7 +204,7 @@ assert "MarkingController.Instance()" in w and "controller->FieldMarkers" in w a
 assert "controller==null" in w and "slots.Length!=MapFieldWaymarks.Count" in w and w.count("MapFieldWaymarks.SameContext")==2
 assert not any(x in w for x in ["PlaceFieldMarker(","PlacePreset(","ClearFieldMarker(","ClearFieldMarkers(","Hook<","SendPacket(","->FieldMarkers="])
 assert "mapActive&&window&&!replay&&inWaymarkDuty&&(config.ShowFieldWaymarks||recordWaymarks)" in s and "currentMap,()=>new MapIdentity(client.TerritoryType,client.MapId),WaymarkContext" in s
-assert "frame.Waymarks??[]" in s and "visibleMarkers,actors,ruleLines,fieldWaymarks" in s
+assert "frame.Waymarks??[]" in s and "visibleMarkers,actors,ruleLines,fieldWaymarks,targetSigns" in s
 assert "config.ShowFieldWaymarks=showWaymarks;Save()" in s and "config.FieldWaymarkSize=MapFieldWaymarks.Size(markerSize);Save()" in s
 assert "config.ShowFieldWaymarks&&(replay||active)" in s and "waymarksShown" in s
 print("PASS field marker read-only current map, snapshot and UI wiring")
@@ -214,3 +214,13 @@ assert "config.RecordFieldWaymarks=recordFieldWaymarks;Save()" in s and "recordW
 assert "FightRecorder.MatchesCategory(e,categoryFilter)" in s and "fight.Events.Where(FightRecorder.IsCatalogEvidence)" in s
 assert "config.ShowFieldWaymarks?fieldWaymarkSnapshot??[]:[]" in s
 print("PASS separate waymark log acquisition, valid-snapshot boundary, filter and catalog isolation")
+
+ts=(Path(__file__).resolve().parents[1]/'src/Plugin/NativeTargetSignReader.cs').read_text()
+assert "controller->Markers" in ts and "slots[i].Id" in ts and "slots.Length!=MapTargetSigns.Count" in ts
+assert "controller==null" in ts and ts.count("MapFieldWaymarks.SameContext")==2
+assert not any(x in ts for x in ["PlaceFieldMarker(","PlacePreset(","ClearFieldMarker(","ClearFieldMarkers(","Hook<","SendPacket(","->Markers="])
+assert "mapActive&&window&&!replay&&inWaymarkDuty&&(config.ShowTargetSigns||recordTargetSigns)" in s
+assert "MapTargetSigns.Bind(targetSignRaw,visibleMarkers,logActorsOnly:true)" in s
+assert "frame.TargetSigns??[]" in s and "s.TargetId==marker.Id" in s and "targetSignsShown" in s
+assert "config.ShowTargetSigns=showTargetSigns;Save()" in s and "config.RecordTargetSigns=recordSigns;Save()" in s
+print("PASS exact typed target markers, observed-only map and anonymous logs")

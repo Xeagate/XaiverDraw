@@ -3,8 +3,8 @@ using System.Text;
 
 namespace XaiverDraw.Core;
 
-public enum FightKind { CastStart, CastVisible, CastStop, StatusGain, StatusLoss, Death, Revive, WaymarkPlaced, WaymarkMoved, WaymarkRemoved }
-public enum FightCategory { Cast, Status, Life, FieldWaymark }
+public enum FightKind { CastStart, CastVisible, CastStop, StatusGain, StatusLoss, Death, Revive, WaymarkPlaced, WaymarkMoved, WaymarkRemoved, TargetSignPlaced, TargetSignChanged, TargetSignRemoved }
+public enum FightCategory { Cast, Status, Life, FieldWaymark, TargetSign }
 public sealed record SeenStatus(uint Id,ulong Source=0);
 public sealed record SeenActor(ulong Id,string Alias,ActorKind Kind,bool Dead,uint CastAction,bool Casting,ulong CastTarget,float CastProgress, IReadOnlyList<SeenStatus> Statuses);
 public sealed record FightEvent(int Pull,MapIdentity Zone,double Time,string Source,FightKind Kind,string Target,uint Id,string Detail,ActorKind? ActorKind);
@@ -17,6 +17,8 @@ public sealed class FightRecorder
     readonly Dictionary<ulong,SeenActor> previous=[];
     IReadOnlyList<MapWaymark>? previousWaymarks;
     double previousWaymarkTime;
+    IReadOnlyList<TargetSignSlot>? previousTargetSigns;
+    double previousTargetSignTime;
     const double MaxWaymarkGap=.65;
     MapIdentity? zone;
     bool wasCombat, active;
@@ -25,14 +27,15 @@ public sealed class FightRecorder
     public IReadOnlyList<FightEvent> Events=>events;
     public IReadOnlyList<FightPull> Pulls=>pulls;
     void ResetWaymarks(){previousWaymarks=null;previousWaymarkTime=0;}
-    public void Clear(){ResetWaymarks();events.Clear();pulls.Clear();previous.Clear();zone=null;wasCombat=false;active=false;sequence=0;priorTime=0;}
-    public void Update(bool enabled,bool paused,bool dutyOnly,bool inDuty,bool combat,MapIdentity identity,double now,IEnumerable<SeenActor> actors,IReadOnlyList<MapWaymark>? waymarks=null)
+    void ResetTargetSigns(){previousTargetSigns=null;previousTargetSignTime=0;}
+    public void Clear(){ResetWaymarks();ResetTargetSigns();events.Clear();pulls.Clear();previous.Clear();zone=null;wasCombat=false;active=false;sequence=0;priorTime=0;}
+    public void Update(bool enabled,bool paused,bool dutyOnly,bool inDuty,bool combat,MapIdentity identity,double now,IEnumerable<SeenActor> actors,IReadOnlyList<MapWaymark>? waymarks=null,IReadOnlyList<TargetSignSlot>? targetSigns=null)
     {
         if(!enabled||paused||dutyOnly&&!inDuty||identity.Territory==0||identity.MapId==0||!double.IsFinite(now)||now<0)
-        {ResetWaymarks();previous.Clear();active=false;zone=null;return;}
+        {ResetWaymarks();ResetTargetSigns();previous.Clear();active=false;zone=null;return;}
         if(!active||zone!=identity||now<priorTime||combat!=wasCombat)
         {
-            ResetWaymarks();previous.Clear();zone=identity;active=true;wasCombat=combat;
+            ResetWaymarks();ResetTargetSigns();previous.Clear();zone=identity;active=true;wasCombat=combat;
             pulls.Add(new(++sequence,identity,now,combat));
             if(pulls.Count>MaxPulls){int oldest=pulls[0].Number;pulls.RemoveAt(0);events.RemoveAll(e=>e.Pull==oldest);}
         }
@@ -61,6 +64,7 @@ public sealed class FightRecorder
         }
         previous.Clear();foreach(var x in observed)previous[x.Key]=x.Value;
         ObserveWaymarks(inDuty?waymarks:null,identity,now);
+        ObserveTargetSigns(inDuty?targetSigns:null,identity,now);
     }
     static string PositionText(MapWaymark mark)=>FormattableString.Invariant($"X {mark.Position.X:F3} Y {mark.Position.Y:F3} Z {mark.Position.Z:F3}");
     void ObserveWaymarks(IReadOnlyList<MapWaymark>? observed,MapIdentity identity,double now)
@@ -86,11 +90,38 @@ public sealed class FightRecorder
             else if(had&&has&&prev.Position!=next.Position)Add(next,FightKind.WaymarkMoved,"觀察到場標位置改變："+PositionText(prev)+" → "+PositionText(next));
         }
     }
+    void ObserveTargetSigns(IReadOnlyList<TargetSignSlot>? observed,MapIdentity identity,double now)
+    {
+        var snapshot=MapTargetSigns.CompleteSnapshot(observed);
+        if(snapshot is null){ResetTargetSigns();return;}
+        var before=previousTargetSigns;
+        bool contiguous=before is not null&&now>=previousTargetSignTime&&now-previousTargetSignTime<=MaxWaymarkGap;
+        previousTargetSigns=snapshot;previousTargetSignTime=now;
+        if(!contiguous)return;
+        void Add(TargetSignSlot sign,FightKind kind,string detail)
+        {
+            // Alias is the existing anonymous map alias; no player name, native ID, actor attribution, or action number is exported.
+            events.Add(new(sequence,identity,now,"目標標記 "+sign.Label,kind,sign.Alias,0,detail,sign.Kind));
+            if(events.Count>Limit)events.RemoveAt(0);
+        }
+        for(int i=0;i<MapTargetSigns.Count;i++)
+        {
+            var prev=before![i];var next=snapshot[i];
+            if(prev.State==TargetSignState.Unknown||next.State==TargetSignState.Unknown)continue;
+            if(prev.State==TargetSignState.Empty&&next.State==TargetSignState.Observed)
+                Add(next,FightKind.TargetSignPlaced,"觀察到目標標記新增");
+            else if(prev.State==TargetSignState.Observed&&next.State==TargetSignState.Empty)
+                Add(prev,FightKind.TargetSignRemoved,"觀察到原生標記槽清空");
+            else if(prev.State==TargetSignState.Observed&&next.State==TargetSignState.Observed&&prev.TargetId!=next.TargetId)
+                Add(next,FightKind.TargetSignChanged,"觀察到目標改變："+prev.Alias+" → "+next.Alias);
+        }
+    }
     public static FightCategory Category(FightKind kind)=>kind switch
     {
         FightKind.CastStart or FightKind.CastVisible or FightKind.CastStop=>FightCategory.Cast,
         FightKind.StatusGain or FightKind.StatusLoss=>FightCategory.Status,
         FightKind.Death or FightKind.Revive=>FightCategory.Life,
+        FightKind.TargetSignPlaced or FightKind.TargetSignChanged or FightKind.TargetSignRemoved=>FightCategory.TargetSign,
         _=>FightCategory.FieldWaymark,
     };
     public static bool MatchesCategory(FightEvent evt,int category)
