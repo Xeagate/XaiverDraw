@@ -3,10 +3,11 @@ using System.Text;
 
 namespace XaiverDraw.Core;
 
-public enum FightKind { CastStart, CastVisible, CastStop, StatusGain, StatusLoss, Death, Revive }
+public enum FightKind { CastStart, CastVisible, CastStop, StatusGain, StatusLoss, Death, Revive, WaymarkPlaced, WaymarkMoved, WaymarkRemoved }
+public enum FightCategory { Cast, Status, Life, FieldWaymark }
 public sealed record SeenStatus(uint Id,ulong Source=0);
 public sealed record SeenActor(ulong Id,string Alias,ActorKind Kind,bool Dead,uint CastAction,bool Casting,ulong CastTarget,float CastProgress, IReadOnlyList<SeenStatus> Statuses);
-public sealed record FightEvent(int Pull,MapIdentity Zone,double Time,string Source,FightKind Kind,string Target,uint Id,string Detail,ActorKind ActorKind);
+public sealed record FightEvent(int Pull,MapIdentity Zone,double Time,string Source,FightKind Kind,string Target,uint Id,string Detail,ActorKind? ActorKind);
 public sealed record FightPull(int Number,MapIdentity Zone,double Start,bool Combat);
 public sealed class FightRecorder
 {
@@ -14,20 +15,24 @@ public sealed class FightRecorder
     readonly List<FightEvent> events=[];
     readonly List<FightPull> pulls=[];
     readonly Dictionary<ulong,SeenActor> previous=[];
+    IReadOnlyList<MapWaymark>? previousWaymarks;
+    double previousWaymarkTime;
+    const double MaxWaymarkGap=.65;
     MapIdentity? zone;
     bool wasCombat, active;
     int sequence;
     double priorTime;
     public IReadOnlyList<FightEvent> Events=>events;
     public IReadOnlyList<FightPull> Pulls=>pulls;
-    public void Clear(){events.Clear();pulls.Clear();previous.Clear();zone=null;wasCombat=false;active=false;sequence=0;priorTime=0;}
-    public void Update(bool enabled,bool paused,bool dutyOnly,bool inDuty,bool combat,MapIdentity identity,double now,IEnumerable<SeenActor> actors)
+    void ResetWaymarks(){previousWaymarks=null;previousWaymarkTime=0;}
+    public void Clear(){ResetWaymarks();events.Clear();pulls.Clear();previous.Clear();zone=null;wasCombat=false;active=false;sequence=0;priorTime=0;}
+    public void Update(bool enabled,bool paused,bool dutyOnly,bool inDuty,bool combat,MapIdentity identity,double now,IEnumerable<SeenActor> actors,IReadOnlyList<MapWaymark>? waymarks=null)
     {
         if(!enabled||paused||dutyOnly&&!inDuty||identity.Territory==0||identity.MapId==0||!double.IsFinite(now)||now<0)
-        {previous.Clear();active=false;zone=null;return;}
+        {ResetWaymarks();previous.Clear();active=false;zone=null;return;}
         if(!active||zone!=identity||now<priorTime||combat!=wasCombat)
         {
-            previous.Clear();zone=identity;active=true;wasCombat=combat;
+            ResetWaymarks();previous.Clear();zone=identity;active=true;wasCombat=combat;
             pulls.Add(new(++sequence,identity,now,combat));
             if(pulls.Count>MaxPulls){int oldest=pulls[0].Number;pulls.RemoveAt(0);events.RemoveAll(e=>e.Pull==oldest);}
         }
@@ -55,7 +60,45 @@ public sealed class FightRecorder
             foreach(var status in old.Statuses.Where(s=>!actor.Statuses.Any(o=>o.Id==s.Id)))Add(actor,FightKind.StatusLoss,actor.Alias,status.Id,"觀察到狀態消失",Alias(status.Source));
         }
         previous.Clear();foreach(var x in observed)previous[x.Key]=x.Value;
+        ObserveWaymarks(inDuty?waymarks:null,identity,now);
     }
+    static string PositionText(MapWaymark mark)=>FormattableString.Invariant($"X {mark.Position.X:F3} Y {mark.Position.Y:F3} Z {mark.Position.Z:F3}");
+    void ObserveWaymarks(IReadOnlyList<MapWaymark>? observed,MapIdentity identity,double now)
+    {
+        var snapshot=MapFieldWaymarks.CompleteSnapshot(observed);
+        if(snapshot is null){ResetWaymarks();return;}
+        var before=previousWaymarks;
+        bool contiguous=before is not null&&now>=previousWaymarkTime&&now-previousWaymarkTime<=MaxWaymarkGap;
+        previousWaymarks=snapshot;previousWaymarkTime=now;
+        if(!contiguous)return; // Baseline, never invent placement/removal from a first or resumed sample.
+        var old=before!.ToDictionary(m=>m.Slot);var current=snapshot.ToDictionary(m=>m.Slot);
+        void Add(MapWaymark mark,FightKind kind,string detail)
+        {
+            // Field marks are world observations: no NPC, player identity, fabricated action id or actor attribution.
+            events.Add(new(sequence,identity,now,"場地標點",kind,mark.Label,0,detail,null));
+            if(events.Count>Limit)events.RemoveAt(0);
+        }
+        for(int slot=0;slot<MapFieldWaymarks.Count;slot++)
+        {
+            bool had=old.TryGetValue(slot,out var prev), has=current.TryGetValue(slot,out var next);
+            if(!had&&has)Add(next,FightKind.WaymarkPlaced,"觀察到場標新增："+PositionText(next));
+            else if(had&&!has)Add(prev,FightKind.WaymarkRemoved,"觀察到場標消失；原位置："+PositionText(prev));
+            else if(had&&has&&prev.Position!=next.Position)Add(next,FightKind.WaymarkMoved,"觀察到場標位置改變："+PositionText(prev)+" → "+PositionText(next));
+        }
+    }
+    public static FightCategory Category(FightKind kind)=>kind switch
+    {
+        FightKind.CastStart or FightKind.CastVisible or FightKind.CastStop=>FightCategory.Cast,
+        FightKind.StatusGain or FightKind.StatusLoss=>FightCategory.Status,
+        FightKind.Death or FightKind.Revive=>FightCategory.Life,
+        _=>FightCategory.FieldWaymark,
+    };
+    public static bool MatchesCategory(FightEvent evt,int category)
+        => category<0||Enum.IsDefined((FightCategory)category)&&Category(evt.Kind)==(FightCategory)category;
+    // Kept separate from action/status catalog lookup.
+    public static bool IsCatalogEvidence(FightEvent evt)
+        => evt.Id>0&&(evt.Kind is FightKind.StatusGain or FightKind.StatusLoss||
+            (evt.ActorKind==ActorKind.Hostile&&Category(evt.Kind)==FightCategory.Cast));
     public static string ExportJson(IEnumerable<FightEvent> selected)=>JsonSerializer.Serialize(selected.Take(Limit),new JsonSerializerOptions{WriteIndented=true,Converters={new System.Text.Json.Serialization.JsonStringEnumConverter()}});
     public static string ExportText(IEnumerable<FightEvent> selected)
     {

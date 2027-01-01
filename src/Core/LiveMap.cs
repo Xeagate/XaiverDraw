@@ -110,6 +110,13 @@ public static class MapFieldWaymarks
     public static IReadOnlyList<MapWaymark> Normalize(IEnumerable<MapWaymark>? marks)
         => marks is null?[]:marks.Where(m=>m.Valid).GroupBy(m=>m.Slot)
             .Where(g=>g.Count()==1).Select(g=>g.Single()).OrderBy(m=>m.Slot).Take(Count).ToArray();
+    // A complete observation is distinct from no data. Reject any corrupt or duplicate active slot,
+    // rather than treating an unavailable marker as a genuine removal.
+    public static IReadOnlyList<MapWaymark>? CompleteSnapshot(IReadOnlyList<MapWaymark>? marks)
+    {
+        if(marks is null||marks.Count>Count||marks.Any(m=>!m.Valid)||marks.Select(m=>m.Slot).Distinct().Count()!=marks.Count)return null;
+        return marks.OrderBy(m=>m.Slot).ToArray();
+    }
     public static bool SameContext(bool active,MapIdentity before,MapIdentity after)
         => active&&before.Territory>0&&before.MapId>0&&before==after;
 }

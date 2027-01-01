@@ -251,4 +251,5 @@ ReplayEditingTests.Run(Check);
 HomeCardTests.Run(Check);
 HomeOverviewTests.Run(Check);
 MapFieldWaymarkTests.Run(Check);
+FightWaymarkTests.Run(Check);
 Console.WriteLine($"{passed} PASS");

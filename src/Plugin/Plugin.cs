@@ -34,6 +34,7 @@ public sealed class Config : IPluginConfiguration
     public List<ManualShape> Manual { get; set; } = [];
     public float Zoom { get; set; } = 4;
     public bool ShowFieldWaymarks {get;set;}
+    public bool RecordFieldWaymarks {get;set;}
     public float FieldWaymarkSize {get;set;}=MapFieldWaymarks.DefaultSize;
     public int Theme { get; set; } = 0; // legacy 0.1.5–0.1.7 palette index
     public string? GlassFamily {get;set;}
@@ -68,7 +69,7 @@ public sealed class Plugin : IDalamudPlugin
     readonly Dictionary<uint,string> enemyAliases=[];
     ISharedImmediateTexture? homeIcon;
     bool fightEnabled,fightPaused,dutyOnly=true,autoScroll=true,jumpLatest;
-    int pullFilter=-1,kindFilter=-1,nav=-1,libraryZone=-1;
+    int pullFilter=-1,kindFilter=-1,categoryFilter=-1,nav=-1,libraryZone=-1;
     FightEvent? lastLogEvent;
     string actorSearch="",fightSearch="",librarySearch="";
     CatalogEvidence? catalogEvidence;
@@ -302,10 +303,12 @@ public sealed class Plugin : IDalamudPlugin
             !condition[ConditionFlag.BetweenAreas]&&!condition[ConditionFlag.BetweenAreas51]&&
             !condition[ConditionFlag.WatchingCutscene]&&!condition[ConditionFlag.WatchingCutscene78]&&
             (condition[ConditionFlag.BoundByDuty]||condition[ConditionFlag.BoundByDuty56]||condition[ConditionFlag.BoundByDuty95]);
-        var fieldWaymarks=NativeWaymarkReader.Read(mapActive&&window&&!replay&&inWaymarkDuty&&config.ShowFieldWaymarks,
+        bool recordWaymarks=config.RecordFieldWaymarks&&fightEnabled&&!fightPaused;
+        var fieldWaymarkSnapshot=NativeWaymarkReader.Read(mapActive&&window&&!replay&&inWaymarkDuty&&(config.ShowFieldWaymarks||recordWaymarks),
             currentMap,()=>new MapIdentity(client.TerritoryType,client.MapId),WaymarkContext);
+        var fieldWaymarks=config.ShowFieldWaymarks?fieldWaymarkSnapshot??[]:[];
         var seen=(fightEnabled && !fightPaused && mapActive && window)?Observe(observed):[];
-        fight.Update(mapActive && window && fightEnabled,fightPaused,dutyOnly,condition[ConditionFlag.BoundByDuty]||condition[ConditionFlag.BoundByDuty56]||condition[ConditionFlag.BoundByDuty95],condition[ConditionFlag.InCombat],currentMap,elapsed.Elapsed.TotalSeconds,seen);
+        fight.Update(mapActive && window && fightEnabled,fightPaused,dutyOnly,condition[ConditionFlag.BoundByDuty]||condition[ConditionFlag.BoundByDuty56]||condition[ConditionFlag.BoundByDuty95],condition[ConditionFlag.InCombat],currentMap,elapsed.Elapsed.TotalSeconds,seen,recordWaymarks?fieldWaymarkSnapshot:null);
         mapRecording.Capture(mapActive && window && mapCapture && !replay,currentMap,elapsed.Elapsed.TotalSeconds,visibleMarkers,actors,ruleLines,fieldWaymarks);
         if(window) DrawSettings(mapActive,center,actors,visibleMarkers,currentMap,ruleLines,manualLines,draftLines,fieldWaymarks);
         if(!window) {preview=false;manualWorld=false;}
@@ -991,21 +994,26 @@ public sealed class Plugin : IDalamudPlugin
         }
     }
     static bool MatchesText(string text,string filter)=>string.IsNullOrWhiteSpace(filter)||text.Contains(filter,StringComparison.OrdinalIgnoreCase);
-    static string KindName(FightKind k)=>k switch{FightKind.CastStart=>"讀條開始",FightKind.CastVisible=>"首次看到讀條",FightKind.CastStop=>"讀條停止",FightKind.StatusGain=>"狀態新增",FightKind.StatusLoss=>"狀態消失",FightKind.Death=>"倒下",FightKind.Revive=>"復原",_=>"未確認"};
+    static string KindName(FightKind k)=>k switch{FightKind.CastStart=>"讀條開始",FightKind.CastVisible=>"首次看到讀條",FightKind.CastStop=>"讀條停止",FightKind.StatusGain=>"狀態新增",FightKind.StatusLoss=>"狀態消失",FightKind.Death=>"倒下",FightKind.Revive=>"復原",FightKind.WaymarkPlaced=>"場標新增",FightKind.WaymarkMoved=>"場標移動",FightKind.WaymarkRemoved=>"場標移除",_=>"未確認"};
     void DrawFightLog(bool active)
     {
         Section("戰鬥記錄","篩選與本機匯出");
         ImGui.TextWrapped("本機觀察，非伺服器封包、命中、傷害或機制判定。戰鬥紀錄及回放不保存角色姓名與帳號；即時地圖名稱僅供當前畫面顯示。");
         ImGui.Checkbox("啟用記錄",ref fightEnabled);FlowNext();ImGui.Checkbox("僅副本",ref dutyOnly);FlowNext();ImGui.Checkbox("暫停",ref fightPaused);
+        bool recordFieldWaymarks=config.RecordFieldWaymarks;
+        if(ImGui.Checkbox("記錄場標變更",ref recordFieldWaymarks)){config.RecordFieldWaymarks=recordFieldWaymarks;Save();}
+        if(recordFieldWaymarks)ImGui.TextWrapped("只記錄連續、有效副本場標快照間的新增、位置變更及移除；初次觀察、回放、暫停、轉場與失聯不產生事件。");
         ImGui.TextWrapped($"目前：{WorkspaceDashboard.FightRecord(fightEnabled,fightPaused,dutyOnly,active,DashboardInDuty())}｜戰鬥段落 {fight.Pulls.Count}｜已觀察事件 {fight.Events.Count}");
         ImGui.Checkbox("自動捲動",ref autoScroll);FlowNext();if(ImGui.Button("跳到最新")){jumpLatest=true;pullFilter=-1;}
         FlowNext();if(ImGui.Button("清空戰鬥記錄"))ImGui.OpenPopup("清空記錄?");
         if(ImGui.BeginPopupModal("清空記錄?")){MatchChildReadingScale();ImGui.Text("清除本機記憶體記錄？");if(ImGui.Button("清除")){fight.Clear();pullFilter=-1;ImGui.CloseCurrentPopup();}FlowNext();if(ImGui.Button("取消"))ImGui.CloseCurrentPopup();ImGui.EndPopup();}
-        string[] eventKinds=["全部","讀條開始","首次看到讀條","讀條停止","狀態新增","狀態消失","倒下","復原"];
+        string[] categories=["全部","讀條","狀態","生死","場地標點"];
+        int category=categoryFilter+1;FieldLabel("事件分類");if(ImGui.Combo("##事件分類",ref category,categories,categories.Length)){categoryFilter=category-1;kindFilter=-1;}
+        string[] eventKinds=["全部","讀條開始","首次看到讀條","讀條停止","狀態新增","狀態消失","倒下","復原","場標新增","場標移動","場標移除"];
         int kind=kindFilter+1;FieldLabel("事件種類");if(ImGui.Combo("##事件種類",ref kind,eventKinds,eventKinds.Length))kindFilter=kind-1;
         FieldLabel("來源、目標或技能／狀態 ID");ImGui.InputText("##來源、目標或技能／狀態 ID",ref fightSearch,128);
         ImGui.TextWrapped("表格時間為段落起始後秒數；匯出保留本次外掛工作階段的單調時間。");
-        var filtered=fight.Events.Where(e=>(pullFilter<0||e.Pull==pullFilter)&&(kindFilter<0||(int)e.Kind==kindFilter)&&MatchesText($"{e.Source} {e.Target} {e.Id} {e.Detail}",fightSearch)).ToArray();
+        var filtered=fight.Events.Where(e=>(pullFilter<0||e.Pull==pullFilter)&&(kindFilter<0||(int)e.Kind==kindFilter)&&FightRecorder.MatchesCategory(e,categoryFilter)&&MatchesText($"{e.Source} {e.Target} {e.Id} {e.Detail}",fightSearch)).ToArray();
         if(ImGui.Button("複製文字"))ImGui.SetClipboardText(FightRecorder.ExportText(filtered));
         FlowNext();if(ImGui.Button("複製 JSON"))ImGui.SetClipboardText(FightRecorder.ExportJson(filtered));
         FlowNext();ImGui.Text($"{filtered.Length}/{fight.Events.Count}");
@@ -1070,7 +1078,7 @@ public sealed class Plugin : IDalamudPlugin
     {
         Section("本機觀察資料","依區域整理");
         ImGui.TextWrapped("讀條可建立草稿，狀態暫不支援作為觸發條件。");
-        var entries=fight.Events.Where(e=>e.Id>0 && (e.ActorKind==ActorKind.Hostile || e.Kind is FightKind.StatusGain or FightKind.StatusLoss)).GroupBy(e=>(e.Zone.Territory,e.Id,Status:e.Kind is FightKind.StatusGain or FightKind.StatusLoss)).ToArray();
+        var entries=fight.Events.Where(FightRecorder.IsCatalogEvidence).GroupBy(e=>(e.Zone.Territory,e.Id,Status:e.Kind is FightKind.StatusGain or FightKind.StatusLoss)).ToArray();
         void ZoneSelector()
         {
             FieldLabel("區域");
