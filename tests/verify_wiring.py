@@ -197,3 +197,14 @@ warning=s.split('void WorldBudgetWarning(',1)[1].split('void DrawSettings(',1)[0
 assert 'ImGui.GetForegroundDrawList()' in warning and 'draw.AddText' in warning and 'draw.AddRectFilled' in warning
 assert not any(x in warning for x in ['ImGui.Begin(', 'Button(', 'SetNextWindow','config.', 'Target','ActionManager'])
 print('PASS independent native complete outline prefix in actual frame and passive warning; no partial line clipping')
+
+# Field waymarks: typed readonly slots, no placement, current context and historical snapshot independent.
+w=(Path(__file__).resolve().parents[1]/'src/Plugin/NativeWaymarkReader.cs').read_text()
+assert "MarkingController.Instance()" in w and "controller->FieldMarkers" in w and "marker.Active,marker.X,marker.Y,marker.Z" in w
+assert "controller==null" in w and "slots.Length!=MapFieldWaymarks.Count" in w and w.count("MapFieldWaymarks.SameContext")==2
+assert not any(x in w for x in ["PlaceFieldMarker(","PlacePreset(","ClearFieldMarker(","ClearFieldMarkers(","Hook<","SendPacket(","->FieldMarkers="])
+assert "mapActive&&window&&!replay&&inWaymarkDuty&&config.ShowFieldWaymarks" in s and "currentMap,()=>new MapIdentity(client.TerritoryType,client.MapId),WaymarkContext" in s
+assert "frame.Waymarks??[]" in s and "visibleMarkers,actors,ruleLines,fieldWaymarks" in s
+assert "config.ShowFieldWaymarks=showWaymarks;Save()" in s and "config.FieldWaymarkSize=MapFieldWaymarks.Size(markerSize);Save()" in s
+assert "config.ShowFieldWaymarks&&(replay||active)" in s and "waymarksShown" in s
+print("PASS field marker read-only current map, snapshot and UI wiring")

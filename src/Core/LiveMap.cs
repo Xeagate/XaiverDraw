@@ -89,7 +89,32 @@ public sealed class MapView
     static Vector2 Clamp(Vector2 v)=>Vector2.Clamp(v,new(-MaxCenter),new(MaxCenter));
     static bool Finite(Vector2 v)=>float.IsFinite(v.X)&&float.IsFinite(v.Y);
 }
-public sealed record MapFrame(MapIdentity Identity,double Seconds,IReadOnlyList<MapActor> Actors,IReadOnlyList<Cast> Casts,IReadOnlyList<StyledSegment> Rules);
+public readonly record struct MapWaymark(int Slot,Vector3 Position)
+{
+    public string Label => Slot is >=0 and <4 ? ((char)('A'+Slot)).ToString() :
+        Slot is >=4 and <8 ? (Slot-3).ToString(System.Globalization.CultureInfo.InvariantCulture):"";
+    public bool Valid => Slot is >=0 and <8 && DrawEngine.IsFinite(Position) &&
+        MathF.Abs(Position.X)<=MapView.MaxCenter && MathF.Abs(Position.Y)<=MapView.MaxCenter && MathF.Abs(Position.Z)<=MapView.MaxCenter;
+}
+public static class MapFieldWaymarks
+{
+    public const int Count=8;
+    public const float DefaultSize=12,MinSize=8,MaxSize=24;
+    public static float Size(float size)=>float.IsFinite(size)?Math.Clamp(size,MinSize,MaxSize):DefaultSize;
+    // Typed integer fields are in thousandths of a world unit; inactive slots have no position.
+    public static MapWaymark? FromNative(int slot,bool active,int x,int y,int z)
+    {
+        var mark=new MapWaymark(slot,new Vector3(x*.001f,y*.001f,z*.001f));
+        return active&&mark.Valid?mark:null;
+    }
+    public static IReadOnlyList<MapWaymark> Normalize(IEnumerable<MapWaymark>? marks)
+        => marks is null?[]:marks.Where(m=>m.Valid).GroupBy(m=>m.Slot)
+            .Where(g=>g.Count()==1).Select(g=>g.Single()).OrderBy(m=>m.Slot).Take(Count).ToArray();
+    public static bool SameContext(bool active,MapIdentity before,MapIdentity after)
+        => active&&before.Territory>0&&before.MapId>0&&before==after;
+}
+public sealed record MapFrame(MapIdentity Identity,double Seconds,IReadOnlyList<MapActor> Actors,IReadOnlyList<Cast> Casts,IReadOnlyList<StyledSegment> Rules,
+    IReadOnlyList<MapWaymark>? Waymarks=null);
 public sealed class MapRecording
 {
     public const int Capacity=900, MaxActors=80, MaxCasts=64, MaxReplaySegments=1024;
@@ -108,7 +133,7 @@ public sealed class MapRecording
         => actor.Valid && (!actor.Dead||dead||actor.Kind==ActorKind.Self) && (actor.Kind switch
         {ActorKind.Self=>true,ActorKind.Party=>party,ActorKind.Hostile=>hostile,ActorKind.OtherPlayer=>otherPlayers,ActorKind.FriendlyNpc=>friendlyNpc,_=>false});
     public void Clear()=>frames.Clear();
-    public bool Capture(bool enabled,MapIdentity id,double now,IEnumerable<MapActor> actors,IEnumerable<Cast> casts,IEnumerable<StyledSegment> rules)
+    public bool Capture(bool enabled,MapIdentity id,double now,IEnumerable<MapActor> actors,IEnumerable<Cast> casts,IEnumerable<StyledSegment> rules,IEnumerable<MapWaymark>? waymarks=null)
     {
         if(!enabled||id.Territory==0||id.MapId==0||!double.IsFinite(now)||now<0)return false;
         if(frames.Count>0)
@@ -119,7 +144,7 @@ public sealed class MapRecording
         }
         frames.Add(new(id,now,Normalize(actors),casts.Where(c=>c.Territory==id.Territory&&c.Casting&&c.NativeAction&&c.Enemy&&c.ObjectId!=0&&
             DrawEngine.IsFinite(c.Center)&&float.IsFinite(c.Facing)&&float.IsFinite(c.Current)&&float.IsFinite(c.Total)&&c.Current>=0&&c.Current<c.Total)
-            .DistinctBy(c=>c.ObjectId).Take(MaxCasts).ToArray(),rules.Where(r=>DrawEngine.IsFinite(r.Segment.A)&&DrawEngine.IsFinite(r.Segment.B)).Take(MaxReplaySegments).ToArray()));
+            .DistinctBy(c=>c.ObjectId).Take(MaxCasts).ToArray(),rules.Where(r=>DrawEngine.IsFinite(r.Segment.A)&&DrawEngine.IsFinite(r.Segment.B)).Take(MaxReplaySegments).ToArray(),MapFieldWaymarks.Normalize(waymarks)));
         if(frames.Count>Capacity)frames.RemoveAt(0);
         return true;
     }

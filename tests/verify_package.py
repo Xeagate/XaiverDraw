@@ -17,6 +17,8 @@ with zipfile.ZipFile(package) as z:
     assert manifest['Author']=='Xaiver｜Maintained by Xiaoye'
     assert manifest['RepoUrl']=='https://github.com/Xeagate/XaiverDraw'
     assert manifest['DalamudApiLevel']==15
-    assert manifest['AssemblyVersion']=='0.1.22.0'
+    expected=sys.argv[2] if len(sys.argv)>2 else '0.1.22.0'
+    assert manifest['AssemblyVersion']==expected
+    if expected=='0.1.23.0': assert 'Field-Waymarks.md' in names
     assert not any(n.startswith(('Dalamud.', 'FFXIVClientStructs.')) for n in names)
     print('PASS zip CRC/path/required assemblies/version/API15/host dependency isolation')

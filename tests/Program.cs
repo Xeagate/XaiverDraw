@@ -250,4 +250,5 @@ SplatoonLayoutTests.Run(Check);
 ReplayEditingTests.Run(Check);
 HomeCardTests.Run(Check);
 HomeOverviewTests.Run(Check);
+MapFieldWaymarkTests.Run(Check);
 Console.WriteLine($"{passed} PASS");

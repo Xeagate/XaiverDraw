@@ -33,6 +33,8 @@ public sealed class Config : IPluginConfiguration
     public List<Rule> Rules { get; set; } = [];
     public List<ManualShape> Manual { get; set; } = [];
     public float Zoom { get; set; } = 4;
+    public bool ShowFieldWaymarks {get;set;}
+    public float FieldWaymarkSize {get;set;}=MapFieldWaymarks.DefaultSize;
     public int Theme { get; set; } = 0; // legacy 0.1.5–0.1.7 palette index
     public string? GlassFamily {get;set;}
     public bool GlassDay {get;set;}
@@ -138,7 +140,7 @@ public sealed class Plugin : IDalamudPlugin
         config.DisabledModules=(config.DisabledModules??[]).Where(k=>k is not null && k.Territory>0 && k.Name is {Length:>0 and <=48}).Distinct().Take(256).ToList();
         config.Rules=(config.Rules ?? []).Where(r=>r is not null).Select(r=>oldVersion<2?r with{Module="自訂",Label=r.Label??"",Color=RuleColor}:r).Where(r=>r.Valid).Take(DrawEngine.MaxRules).Distinct().ToList();
         config.Manual=(config.Manual ?? []).Where(s=>s is not null && s.Valid).Select(s=>oldVersion<2?s with{Geometry=s.Geometry with{Color=ManualColor}}:s).Take(Arena.MaxManual).ToList();
-        config.Zoom=float.IsFinite(config.Zoom)?Math.Clamp(config.Zoom,MapView.MinZoom,MapView.MaxZoom):4;mapView.SetZoom(config.Zoom);
+        config.Zoom=float.IsFinite(config.Zoom)?Math.Clamp(config.Zoom,MapView.MinZoom,MapView.MaxZoom):4;mapView.SetZoom(config.Zoom);config.FieldWaymarkSize=MapFieldWaymarks.Size(config.FieldWaymarkSize);
         commands.AddHandler("/xaiverdraw",new CommandInfo((_,_)=>Open()){HelpMessage="開啟 Xaiver Draw 機制工作台"});
         pi.UiBuilder.Draw+=Draw;
         pi.UiBuilder.OpenConfigUi+=OpenSettingsPage;
@@ -295,10 +297,17 @@ public sealed class Plugin : IDalamudPlugin
         var draftLines=preview?ManualLines([manualDraftActive?ManualDraft():manualDraft],manualCenter,manualFacing):[];
         var currentMap=new MapIdentity(client.TerritoryType,client.MapId);
         var visibleMarkers=MapRecording.Normalize(markers);
+        var inWaymarkDuty=condition[ConditionFlag.BoundByDuty]||condition[ConditionFlag.BoundByDuty56]||condition[ConditionFlag.BoundByDuty95];
+        bool WaymarkContext()=>client.IsLoggedIn&&!client.IsPvP&&objects.LocalPlayer is not null&&
+            !condition[ConditionFlag.BetweenAreas]&&!condition[ConditionFlag.BetweenAreas51]&&
+            !condition[ConditionFlag.WatchingCutscene]&&!condition[ConditionFlag.WatchingCutscene78]&&
+            (condition[ConditionFlag.BoundByDuty]||condition[ConditionFlag.BoundByDuty56]||condition[ConditionFlag.BoundByDuty95]);
+        var fieldWaymarks=NativeWaymarkReader.Read(mapActive&&window&&!replay&&inWaymarkDuty&&config.ShowFieldWaymarks,
+            currentMap,()=>new MapIdentity(client.TerritoryType,client.MapId),WaymarkContext);
         var seen=(fightEnabled && !fightPaused && mapActive && window)?Observe(observed):[];
         fight.Update(mapActive && window && fightEnabled,fightPaused,dutyOnly,condition[ConditionFlag.BoundByDuty]||condition[ConditionFlag.BoundByDuty56]||condition[ConditionFlag.BoundByDuty95],condition[ConditionFlag.InCombat],currentMap,elapsed.Elapsed.TotalSeconds,seen);
-        mapRecording.Capture(mapActive && window && mapCapture && !replay,currentMap,elapsed.Elapsed.TotalSeconds,visibleMarkers,actors,ruleLines);
-        if(window) DrawSettings(mapActive,center,actors,visibleMarkers,currentMap,ruleLines,manualLines,draftLines);
+        mapRecording.Capture(mapActive && window && mapCapture && !replay,currentMap,elapsed.Elapsed.TotalSeconds,visibleMarkers,actors,ruleLines,fieldWaymarks);
+        if(window) DrawSettings(mapActive,center,actors,visibleMarkers,currentMap,ruleLines,manualLines,draftLines,fieldWaymarks);
         if(!window) {preview=false;manualWorld=false;}
         if(!active) manualWorld=false;
         if(!window) {record=false;mapCapture=false;fightEnabled=false;livePlayerNames.Clear();actorSearch="";}
@@ -518,7 +527,7 @@ public sealed class Plugin : IDalamudPlugin
         draw.AddRectFilled(pos-new Vector2(8,4),pos+size+new Vector2(8,4),0xE8000000,5);
         draw.AddText(pos,0xFF80D6FF,warning);
     }
-    void DrawSettings(bool active,Vector3 center,List<Cast> actors,IReadOnlyList<MapActor> markers,MapIdentity currentMap,IReadOnlyList<StyledSegment> rules,IReadOnlyList<StyledSegment> manual,IReadOnlyList<StyledSegment> draft)
+    void DrawSettings(bool active,Vector3 center,List<Cast> actors,IReadOnlyList<MapActor> markers,MapIdentity currentMap,IReadOnlyList<StyledSegment> rules,IReadOnlyList<StyledSegment> manual,IReadOnlyList<StyledSegment> draft,IReadOnlyList<MapWaymark> fieldWaymarks)
     {
         if(glass.Family.Id!=config.GlassFamily||glass.Light!=config.GlassDay||glass.Density!=config.GlassDensity)
             glass=GlassCatalog.Resolve(config.GlassFamily,config.GlassDay,config.GlassDensity);
@@ -548,12 +557,12 @@ public sealed class Plugin : IDalamudPlugin
                     {
                         ImGui.TableSetupColumn("地圖",ImGuiTableColumnFlags.WidthStretch,2);
                         ImGui.TableSetupColumn("角色",ImGuiTableColumnFlags.WidthStretch,1);
-                        ImGui.TableNextColumn();DrawMap(active,center,actors,markers,currentMap,rules,manual,draft);
+                        ImGui.TableNextColumn();DrawMap(active,center,actors,markers,currentMap,rules,manual,draft,fieldWaymarks);
                         ImGui.TableNextColumn();if(ImGui.BeginChild("actor-scroll",new Vector2(0,ReadingLayout.PanelHeight(ImGui.GetContentRegionAvail().Y,ImGui.GetFontSize(),true)),false)){MatchChildReadingScale();DrawActorPanel();}ImGui.EndChild();ImGui.EndTable();
                     }
                     else
                     {
-                        DrawMap(active,center,actors,markers,currentMap,rules,manual,draft);
+                        DrawMap(active,center,actors,markers,currentMap,rules,manual,draft,fieldWaymarks);
                         if(ImGui.BeginChild("actor-scroll-stacked",new Vector2(0,ReadingLayout.PanelHeight(ImGui.GetContentRegionAvail().Y,ImGui.GetFontSize(),false)),true)){MatchChildReadingScale();DrawActorPanel();}
                         ImGui.EndChild();
                     }
@@ -591,7 +600,7 @@ public sealed class Plugin : IDalamudPlugin
         }
         catch(Exception){mapProjection=null;mapTexture=null;mapNote="示意圖：遊戲地圖資料或紋理讀取失敗。";}
     }
-    void DrawMap(bool active,Vector3 center,List<Cast> actors,IReadOnlyList<MapActor> markers,MapIdentity currentMap,IReadOnlyList<StyledSegment> rules,IReadOnlyList<StyledSegment> manual,IReadOnlyList<StyledSegment> draft)
+    void DrawMap(bool active,Vector3 center,List<Cast> actors,IReadOnlyList<MapActor> markers,MapIdentity currentMap,IReadOnlyList<StyledSegment> rules,IReadOnlyList<StyledSegment> manual,IReadOnlyList<StyledSegment> draft,IReadOnlyList<MapWaymark> fieldWaymarks)
     {
         Section("即時地圖","本機觀察與回放");
         ImGui.TextWrapped("僅顯示已載入的角色與地圖，不推測未來機制。");
@@ -608,7 +617,7 @@ public sealed class Plugin : IDalamudPlugin
                 FieldLabel("回放時間軸（每格一筆觀察）");ImGui.SliderInt("##回放時間軸",ref replayIndex,0,mapRecording.Frames.Count-1);
                 if(mapRecording.At(replayIndex) is {} frame)
                 {
-                    currentMap=frame.Identity;markers=frame.Actors;rules=frame.Rules;manual=[];draft=[];
+                    currentMap=frame.Identity;markers=frame.Actors;rules=frame.Rules;manual=[];draft=[];fieldWaymarks=frame.Waymarks??[];
                     actors=frame.Casts.ToList();
                     center=frame.Actors.FirstOrDefault(a=>a.Kind==ActorKind.Self)?.Position??Vector3.Zero;
                     ImGui.Text($"回放：區域 {currentMap.Territory}／地圖 {currentMap.MapId}　{frame.Seconds-mapRecording.Frames[0].Seconds:F1} 秒");
@@ -645,6 +654,13 @@ public sealed class Plugin : IDalamudPlugin
         FieldLabel("縮放（像素／距離）");if(ImGui.SliderFloat("##縮放",ref zoom,MapView.MinZoom,MapView.MaxZoom,"%.1f")){mapView.SetZoom(zoom);config.Zoom=mapView.Zoom;Save();}
         ImGui.Checkbox("遊戲地圖背景",ref showMapTexture);FlowNext();ImGui.Checkbox("隊友",ref showParty);FlowNext();ImGui.Checkbox("敵方",ref showHostile);
         ImGui.Checkbox("附近玩家",ref showNearbyPlayers);FlowNext();ImGui.Checkbox("友方／中立 NPC",ref showFriendlyNpc);
+        bool showWaymarks=config.ShowFieldWaymarks;
+        if(ImGui.Checkbox("場地標點 A–D／1–4",ref showWaymarks)){config.ShowFieldWaymarks=showWaymarks;Save();}
+        if(showWaymarks) {
+            float markerSize=config.FieldWaymarkSize;
+            FieldLabel("場標大小");if(ImGui.SliderFloat("##場標大小",ref markerSize,MapFieldWaymarks.MinSize,MapFieldWaymarks.MaxSize,"%.0f")){config.FieldWaymarkSize=MapFieldWaymarks.Size(markerSize);Save();}
+            ImGui.TextWrapped(replay?"場標僅顯示此錄製畫面當時已觀察的資料。":"唯讀顯示目前副本已放置的場標；不放置、不移除，也不代表安全位置。");
+        }
         ImGui.Checkbox("倒下角色",ref showDead);FlowNext();ImGui.Checkbox("標籤",ref showLabels);FlowNext();ImGui.Checkbox("朝向",ref showFacing);
         ImGui.TextWrapped($"已觀察：自己 {markers.Count(a=>a.Kind==ActorKind.Self)}｜隊友 {markers.Count(a=>a.Kind==ActorKind.Party)}｜敵人 {markers.Count(a=>a.Kind==ActorKind.Hostile)}｜附近玩家 {markers.Count(a=>a.Kind==ActorKind.OtherPlayer)}｜友方／中立 NPC {markers.Count(a=>a.Kind==ActorKind.FriendlyNpc)}");
         if(!replay&&mapSourceCount>markers.Count)ImGui.TextWrapped($"本機共有 {mapSourceCount} 個符合條件的已載入物件，地圖上限 {MapRecording.MaxActors}，優先自己／隊友／敵方。");
@@ -704,6 +720,22 @@ public sealed class Plugin : IDalamudPlugin
         }
         void Lines(IReadOnlyList<StyledSegment> lines){foreach(var l in lines)dl.AddLine(Point(l.Segment.A),Point(l.Segment.B),l.Color,2);}
         Lines(rules);Lines(manual);Lines(draft);
+        int waymarksShown=0;
+        if(config.ShowFieldWaymarks&&(replay||active))
+        foreach(var mark in fieldWaymarks)
+        {
+            if(!mark.Valid)continue;
+            var point=Point(mark.Position);float half=MapFieldWaymarks.Size(config.FieldWaymarkSize);
+            if(!float.IsFinite(point.X)||!float.IsFinite(point.Y)||point.X<pos.X||point.X>end.X||point.Y<pos.Y||point.Y>end.Y)continue;
+            // A neutral outlined label, not an arena mechanic or a player marker.
+            var label=mark.Label;var extent=ImGui.CalcTextSize(label);
+            half=Math.Max(half,Math.Max(extent.X,extent.Y)*.5f+2);
+            var a=point-new Vector2(half);var b=point+new Vector2(half);
+            dl.AddRectFilled(a,b,0xE8201620,3);
+            dl.AddRect(a,b,0xFFECC7A5,3,ImDrawFlags.None,2);
+            dl.AddText(ImGui.GetFont(),ImGui.GetFontSize(),point-extent*.5f,0xFFFFFFFF,label);
+            waymarksShown++;
+        }
         int shown=0;
         foreach(var marker in markers)
         {
@@ -732,6 +764,7 @@ public sealed class Plugin : IDalamudPlugin
         dl.PopClipRect();
         dl.AddRect(pos,end,Palette.Packed(Palette.Border),8);
         ImGui.TextWrapped($"區域 {currentMap.Territory}｜Map {currentMap.MapId}｜{layerNote}");
+        if(config.ShowFieldWaymarks)ImGui.TextWrapped($"場標：顯示 {waymarksShown}／{fieldWaymarks.Count} 個已觀察標點（非安全提示）");
         ImGui.TextWrapped($"畫布內 {shown} 個標記，已啟用篩選 {markers.Count(MapMarkerVisible)} 個；若標記在畫布外可縮放至已觀察角色。");
         ImGui.TextWrapped("綠三角＝自己、藍方形＝隊友、紅圓＝敵方、紫菱形＝附近玩家、金色空心圓＝友方／中立 NPC。");
     }
