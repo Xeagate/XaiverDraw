@@ -35,6 +35,28 @@ public static class UltimatePhaseSelectionTests
                 check(UltimatePhaseSelection.Count(all,Select)==0,"phase off scoped "+fight.Code+phase.Name);
             }
         }
+        // Every configuration tab retains the same persisted selection keys.
+        // Turning one option or master off must never affect an adjacent duty.
+        var dutyMasters=catalog.Fights.Select(f=>f.Territory).ToList();
+        foreach(var selectedFight in catalog.Fights)
+        {
+            var scope=UltimatePhaseSelection.Options(selectedFight);
+            UltimatePhaseSelection.Set(scope,true,Select);
+            check(UltimatePhaseSelection.Count(scope,Select)==scope.Count,"duty page enables only its own choices "+selectedFight.Code);
+            foreach(var other in catalog.Fights.Where(f=>f.Territory!=selectedFight.Territory))
+            {
+                check(UltimatePhaseSelection.Count(UltimatePhaseSelection.Options(other),Select)==0,"other settings untouched "+selectedFight.Code+"/"+other.Code);
+                check(!catalog.Active(other.Territory,true,dutyMasters,Select(UltimateOptionKind.Cast)).Any(),"other render gate untouched "+selectedFight.Code+"/"+other.Code);
+            }
+            check(catalog.Active(selectedFight.Territory,true,dutyMasters,Select(UltimateOptionKind.Cast)).Count()==selectedFight.Rules.Count(),"actual per-duty cast gate "+selectedFight.Code);
+            check(!catalog.Active(selectedFight.Territory,false,dutyMasters,Select(UltimateOptionKind.Cast)).Any(),"global off "+selectedFight.Code);
+            check(!catalog.Active(selectedFight.Territory,true,dutyMasters.Where(t=>t!=selectedFight.Territory),Select(UltimateOptionKind.Cast)).Any(),"duty master off "+selectedFight.Code);
+            var legacyBmrV1=selectedFight.Territory==733;
+            var legacyBmrV2=BmrReferenceV2.Normalize([selectedFight.Territory]);
+            foreach(var duty in catalog.Fights)
+                check(BmrReferenceV2.EnabledFor(duty.Territory,legacyBmrV1,legacyBmrV2)==(duty.Territory==selectedFight.Territory),"BMR existing independent scope "+selectedFight.Code+"/"+duty.Code);
+            UltimatePhaseSelection.Set(scope,false,Select);
+        }
         var ucob=catalog.Fights.Single(f=>f.Code=="UCOB");var ucobOptions=UltimatePhaseSelection.Options(ucob);
         var common=UltimatePhaseSelection.Shared(ucobOptions);
         check(ucobOptions.Count==19&&common.Count==10&&common.Count(o=>o.Kind==UltimateOptionKind.Position)==1,"UCoB 19, 10 shared including Twister");
@@ -45,6 +67,7 @@ public static class UltimatePhaseSelectionTests
         var twister=common.Single(o=>o.Kind==UltimateOptionKind.Position);
         check(twister.Phases.SequenceEqual(["P1","P3","P4"]),"Twister single shared key");
         UltimatePhaseSelection.Set([twister],true,Select);
+        check(UltimatePhaseSelection.Count(UltimatePhaseSelection.SharedFor(ucobOptions,"P4").Where(o=>o.Key==twister.Key),Select)==1,"cross-phase checkbox reads same key");
         UltimatePhaseSelection.Set(p3,true,Select);
         check(UltimatePhaseSelection.Count(p3,Select)==4&&UltimatePhaseSelection.Count(common,Select)==1,"P3 batch preserves Twister");
         UltimatePhaseSelection.Set(p3,false,Select);

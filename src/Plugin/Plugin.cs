@@ -1396,10 +1396,10 @@ public sealed class Plugin : IDalamudPlugin
     void DrawUltimateOptions(uint territory,IReadOnlyList<UltimateOption> options,bool shared)
     {
         if(options.Count==0)return;
-        if(ImGui.Button(shared?"全部啟用共用規則":"啟用本階段專屬規則"))
+        if(!shared&&ImGui.Button("啟用本階段專屬規則"))
         {UltimatePhaseSelection.Set(options,true,UltimateSelection);Save();}
-        FlowNext();
-        if(ImGui.Button(shared?"全部停用共用規則":"停用本階段專屬規則"))
+        if(!shared)FlowNext();
+        if(!shared&&ImGui.Button("停用本階段專屬規則"))
         {UltimatePhaseSelection.Set(options,false,UltimateSelection);Save();}
         foreach(var option in options)
         {
@@ -1457,26 +1457,27 @@ public sealed class Plugin : IDalamudPlugin
     }
     void DrawModules(bool active,int observedNpcCount)
     {
-        DrawGlobalSwitch(active,observedNpcCount);
-        Section("內建絕本｜7 場");
+        Section("絕本配置｜7 場");
+        ColoredWrap(Palette.Color(Palette.Muted),$"全域輪廓總開關：{(config.Enabled?"開":"關")}（設定與說明可調整）");
         DrawModuleSelectionStatus();
-        ImGui.TextWrapped("47 個讀條幾何、4 個已生成地面危害、8 個狀態／首段散開／共用讀條、2 個中立物件輪廓及 1 個定位標記。副本總開關、全域讀條與個別規則都需啟用。階段是來源分組，可以批次選擇，不是實際階段偵測。共用項目獨立選擇，不會跟著任一階段開關變動。");
+        ImGui.TextWrapped("47 個讀條幾何、4 個已生成地面危害、8 個狀態／首段散開／共用讀條、2 個中立物件輪廓及 1 個定位標記。每場副本各有總開關及個別規則。全域總開關在設定與說明。階段是來源分組，不是實際階段偵測；同一副本的跨階段規則可在所有相關階段直接開關（同步同一規則）。");
         if(ultimate.Error is {} error)ImGui.TextWrapped(error);
+        if(ImGui.BeginTabBar("##ultimate-duty-config",ImGuiTabBarFlags.FittingPolicyScroll))
+        {
         foreach(var fight in ultimate.Fights)
         {
+            if(!ImGui.BeginTabItem($"{fight.Name}###duty-{fight.Territory}"))continue;
             ImGui.PushID(fight.Code);
             bool master=config.EnabledUltimateDuties.Contains(fight.Territory);
-            if(ImGui.Checkbox("##fight-master",ref master))
+            if(ImGui.Checkbox("啟用本副本輪廓##fight-master",ref master))
             {
                 if(master)config.EnabledUltimateDuties.Add(fight.Territory);else config.EnabledUltimateDuties.Remove(fight.Territory);
                 Save();
             }
-            FlowNext();
             bool ucob=fight.Territory==UcobHazards.Territory;
             var options=UltimatePhaseSelection.Options(fight);
-            var shared=UltimatePhaseSelection.Shared(options);
             var selected=UltimatePhaseSelection.Count(options,UltimateSelection);
-            if(ImGui.TreeNode($"{fight.Name}（{fight.Code}）｜總開關 {(master?"開":"關")}｜已選 {selected}/{options.Count}###fight-phases"))
+            Section($"{fight.Name}（{fight.Code}）｜已選 {selected}/{options.Count}");
             {
                 if(ucob)
                 {
@@ -1560,25 +1561,20 @@ public sealed class Plugin : IDalamudPlugin
                     {
                         if(phaseOptions.Count==0)ColoredWrap(Palette.Color(Palette.Muted),"此階段目前沒有可獨立選擇的規則。");
                         DrawUltimateOptions(fight.Territory,phaseOptions,false);
-                        foreach(var option in related)ColoredWrap(Palette.Color(Palette.Muted),$"{option.Label}（{option.PhaseLabel}）：{(UltimateSelection(option.Kind).Contains(option.Key)?"已選":"停用")}；請至下方共用規則設定。");
+                        if(related.Count>0)
+                        {
+                            ColoredWrap(Palette.Color(Palette.Muted),"本副本跨階段規則（同一規則開關在相關階段同步，單階段批次不改動）。無可靠現場相位證據，不限定任一階段。");
+                            DrawUltimateOptions(fight.Territory,related,true);
+                        }
                         ImGui.TreePop();
                     }
                     ImGui.PopID();
                 }
-                if(shared.Count>0)
-                {
-                    ImGui.PushID("shared-phase-options");
-                    if(ImGui.TreeNode($"跨階段共用規則｜已選 {UltimatePhaseSelection.Count(shared,UltimateSelection)}/{shared.Count}###shared"))
-                    {
-                        ColoredWrap(Palette.Color(Palette.Warning),"無可靠現場相位證據；共享讀條或物件在符合原有觀察條件時顯示，不可只限定某一階段。單階段批次按鈕不改動這裡。");
-                        DrawUltimateOptions(fight.Territory,shared,true);
-                        ImGui.TreePop();
-                    }
-                    ImGui.PopID();
-                }
-                ImGui.TreePop();
             }
             ImGui.PopID();
+            ImGui.EndTabItem();
+        }
+        ImGui.EndTabBar();
         }
         Section("自訂模組","與內建絕本分開");
         ImGui.TextWrapped("模組依區域和名稱分組。原有規則保留在自訂模組；沒有內建副本技能 ID。");

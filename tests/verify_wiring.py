@@ -147,13 +147,15 @@ assert all(f'UltimateOptionKind.{kind}=>config.{field}' in phase_ui for kind,fie
     ('Cast','EnabledUltimateRules'),('Hazard','EnabledUcobHazards'),('Party','EnabledUcobPartyShared'),
     ('Objective','EnabledUcobObjectives'),('Position','EnabledUcobPositionMarks')])
 assert 'UltimatePhaseSelection.Independent(options,phase.Name)' in phase_ui and 'DrawUltimateOptions(fight.Territory,phaseOptions,false)' in phase_ui
-assert 'UltimatePhaseSelection.Shared(options)' in phase_ui and 'DrawUltimateOptions(fight.Territory,shared,true)' in phase_ui
+assert 'DrawUltimateOptions(fight.Territory,related,true)' in phase_ui and '請至下方共用規則設定' not in phase_ui
 assert 'UltimatePhaseSelection.SharedFor(options,phase.Name)' in phase_ui
 assert 'UltimatePhaseSelection.Set(options,true,UltimateSelection);Save();' in phase_ui
 assert 'UltimatePhaseSelection.Set(options,false,UltimateSelection);Save();' in phase_ui
 assert 'UltimatePhaseSelection.Set([option],enabled,UltimateSelection);Save();' in phase_ui
-assert '###phase-options' in phase_ui and '###shared' in phase_ui and '###fight-phases' in phase_ui
-assert '無可靠現場相位證據' in phase_ui and '單階段批次按鈕不改動這裡' in phase_ui
+assert '###phase-options' in phase_ui and '##ultimate-duty-config' in phase_ui and '###duty-{fight.Territory}' in phase_ui
+assert '無可靠現場相位證據' in phase_ui and '單階段批次不改動' in phase_ui
+assert 'ImGui.EndTabItem();' in phase_ui and 'ImGui.EndTabBar();' in phase_ui
+assert 'if(!shared&&ImGui.Button' in phase_ui and '啟用本副本輪廓##fight-master' in phase_ui
 assert phase_ui.count('config.EnabledUltimateDuties.Add(fight.Territory)')==1
 assert 'config.Enabled=' not in phase_ui and 'config.Rules' not in phase_ui
 assert 'config.BmrReferenceEnabled=bmrEnabled;Save()' in phase_ui
@@ -170,7 +172,7 @@ assert 'WorkspaceDashboard.Summarize(ultimate,config.Enabled,config.EnabledUltim
 assert 'RulesAllowedBySwitches' in s and '仍需實際觀察條件' in s and 'DrawModuleSelectionStatus();' in s
 assert 'WorkspaceDashboard.Shortcuts' in home and 'DrawBrandHero();' in home
 assert s.count('WorkspaceDashboard.FightRecord(')==2 and s.count('DrawModuleSelectionStatus();')==2
-assert s.count('DrawGlobalSwitch(active,observedNpcCount);')==2 and s.count('config.Enabled=enabled;Save();')==1
+assert s.count('DrawGlobalSwitch(active,observedNpcCount);')==1 and s.count('config.Enabled=enabled;Save();')==1
 assert '圖形資料庫###library' in s and '設定與說明###settings' in s
 print('PASS first native tabs, centered large own brand, single-column compact cards, real status moved and no navigation-side selection')
 
