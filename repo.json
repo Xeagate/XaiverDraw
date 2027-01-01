@@ -3,8 +3,8 @@
     "Author": "Xaiver｜Maintained by Xiaoye",
     "Name": "Xaiver Draw",
     "InternalName": "XaiverDraw",
-    "AssemblyVersion": "0.1.22.0",
-    "Description": "本體六層視覺輪廓完整顯示，容量不足時顯示實際省略數與非安全判定；保留 62 個原生條目、BMR 唯讀參考及原設定。非完整機制、非實際相位或安全判定。",
+    "AssemblyVersion": "0.1.23.0",
+    "Description": "即時戰場新增 A–D／1–4 場標獨立開關、大小及已觀察場標回放；保留 62 個視覺條目及原設定。唯讀、非安全位置判定。",
     "ApplicableVersion": "any",
     "RepoUrl": "https://github.com/Xeagate/XaiverDraw",
     "Tags": [
@@ -16,12 +16,12 @@
     "LoadSync": false,
     "CanUnloadAsync": false,
     "LoadPriority": 0,
-    "IconUrl": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.22.0/icon.png",
+    "IconUrl": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.23.0/icon.png",
     "Punchline": "繁中自訂戰鬥讀條輪廓預覽",
     "AcceptsFeedback": true,
-    "DownloadLinkInstall": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.22.0/XaiverDraw.zip",
-    "DownloadLinkUpdate": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.22.0/XaiverDraw.zip",
-    "LastUpdate": 1798608770,
+    "DownloadLinkInstall": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.23.0/XaiverDraw.zip",
+    "DownloadLinkUpdate": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.23.0/XaiverDraw.zip",
+    "LastUpdate": 1798771372,
     "IsHide": false,
     "IsTestingExclusive": false
   }
