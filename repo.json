@@ -3,8 +3,8 @@
     "Author": "Xaiver｜Maintained by Xiaoye",
     "Name": "Xaiver Draw",
     "InternalName": "XaiverDraw",
-    "AssemblyVersion": "0.1.29.0",
-    "Description": "新增獨立預設關閉的已觀察讀條擊退來源量尺（三場）與牽線實際端點（七場），保留原生62條目、V1/V2、分攤／分散、塔圈／圓形誘導等；非全機制、落點或安全判定。",
+    "AssemblyVersion": "0.1.30.0",
+    "Description": "新增獨立預設關閉的絕龍詩前半、絕歐米茄與 DMU 四項原生非圓形誘導唯讀參考；既有62條目、V1/V2及其他唯讀通道保留。不代表全機制、安全點、分工或走位指示。",
     "ApplicableVersion": "any",
     "RepoUrl": "https://github.com/Xeagate/XaiverDraw",
     "Tags": [
@@ -16,12 +16,12 @@
     "LoadSync": false,
     "CanUnloadAsync": false,
     "LoadPriority": 0,
-    "IconUrl": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.29.0/icon.png",
+    "IconUrl": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.30.0/icon.png",
     "Punchline": "繁中自訂戰鬥讀條輪廓預覽",
     "AcceptsFeedback": true,
-    "DownloadLinkInstall": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.29.0/XaiverDraw.zip",
-    "DownloadLinkUpdate": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.29.0/XaiverDraw.zip",
-    "LastUpdate": 1798783005,
+    "DownloadLinkInstall": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.30.0/XaiverDraw.zip",
+    "DownloadLinkUpdate": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.30.0/XaiverDraw.zip",
+    "LastUpdate": 1798796696,
     "IsHide": false,
     "IsTestingExclusive": false
   }
