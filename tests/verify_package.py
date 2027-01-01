@@ -19,12 +19,13 @@ with zipfile.ZipFile(package) as z:
     assert manifest['DalamudApiLevel']==15
     expected=sys.argv[2] if len(sys.argv)>2 else '0.1.22.0'
     assert manifest['AssemblyVersion']==expected
-    if expected in ('0.1.23.0','0.1.24.0','0.1.25.0','0.1.26.0','0.1.27.0','0.1.28.0','0.1.29.0'): assert 'Field-Waymarks.md' in names
-    if expected in ('0.1.24.0','0.1.25.0','0.1.26.0','0.1.27.0','0.1.28.0','0.1.29.0'): assert 'Field-Waymark-Log.md' in names
-    if expected in ('0.1.25.0','0.1.26.0','0.1.27.0','0.1.28.0','0.1.29.0'): assert 'Target-Signs.md' in names
-    if expected in ('0.1.26.0','0.1.27.0','0.1.28.0','0.1.29.0'): assert 'BMR-Reference-V2.md' in names
-    if expected in ('0.1.27.0','0.1.28.0','0.1.29.0'): assert 'BMR-Target-Reference-V1.md' in names
-    if expected in ('0.1.28.0','0.1.29.0'): assert 'BMR-Circle-Reference-V1.md' in names
-    if expected=='0.1.29.0': assert 'BMR-Event-Reference-V1.md' in names
+    if expected in ('0.1.23.0','0.1.24.0','0.1.25.0','0.1.26.0','0.1.27.0','0.1.28.0','0.1.29.0','0.1.30.0'): assert 'Field-Waymarks.md' in names
+    if expected in ('0.1.24.0','0.1.25.0','0.1.26.0','0.1.27.0','0.1.28.0','0.1.29.0','0.1.30.0'): assert 'Field-Waymark-Log.md' in names
+    if expected in ('0.1.25.0','0.1.26.0','0.1.27.0','0.1.28.0','0.1.29.0','0.1.30.0'): assert 'Target-Signs.md' in names
+    if expected in ('0.1.26.0','0.1.27.0','0.1.28.0','0.1.29.0','0.1.30.0'): assert 'BMR-Reference-V2.md' in names
+    if expected in ('0.1.27.0','0.1.28.0','0.1.29.0','0.1.30.0'): assert 'BMR-Target-Reference-V1.md' in names
+    if expected in ('0.1.28.0','0.1.29.0','0.1.30.0'): assert 'BMR-Circle-Reference-V1.md' in names
+    if expected in ('0.1.29.0','0.1.30.0'): assert 'BMR-Event-Reference-V1.md' in names
+    if expected=='0.1.30.0': assert 'BMR-Bait-Shape-Reference-V1.md' in names
     assert not any(n.startswith(('Dalamud.', 'FFXIVClientStructs.')) for n in names)
     print('PASS zip CRC/path/required assemblies/version/API15/host dependency isolation')
