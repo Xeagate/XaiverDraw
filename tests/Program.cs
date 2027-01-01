@@ -245,6 +245,7 @@ foreach(int density in new[]{0,65,100})
 }
 CatalogEvidenceTests.Run(Check);
 BmrReferenceTests.Run(Check);
+BmrReferenceV2Tests.Run(Check);
 OutlineBudgetTests.Run(Check);
 SplatoonLayoutTests.Run(Check);
 ReplayEditingTests.Run(Check);

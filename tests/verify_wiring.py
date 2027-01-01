@@ -224,3 +224,13 @@ assert "MapTargetSigns.Bind(targetSignRaw,visibleMarkers,logActorsOnly:true)" in
 assert "frame.TargetSigns??[]" in s and "s.TargetId==marker.Id" in s and "targetSignsShown" in s
 assert "config.ShowTargetSigns=showTargetSigns;Save()" in s and "config.RecordTargetSigns=recordSigns;Save()" in s
 print("PASS exact typed target markers, observed-only map and anonymous logs")
+
+# V2 is opt-in per additional duty and never overrides the original UCoB reference.
+assert 'config.EnabledBmrReferenceDuties=BmrReferenceV2.Normalize(config.EnabledBmrReferenceDuties)' in s
+assert 'config.EnabledBmrReferenceDuties.Add(fight.Territory)' in phase_ui and 'config.EnabledBmrReferenceDuties.Remove(fight.Territory)' in phase_ui
+assert 'bmrReferenceV2=pi.GetIpcSubscriber<uint,ulong,string>("XaiverBossModReborn.Draw.ReferenceV2")' in s
+assert 'bmrZone!=BmrReference.Territory&&BmrReferenceV2.Eligible(active,config.Enabled&&bmrOptIn&&config.EnabledUltimateDuties.Contains(bmrZone)' in s
+assert 'BmrReferenceV2.TryRead(bmrReferenceV2.InvokeFunc(bmrZone,local!.GameObjectId),bmrZone,local.GameObjectId,local.Position.Y,out var snapshotV2)' in s
+assert 'BmrReferenceV2.Lines(snapshotV2,local.Position.Y,ownBudget.BmrRemaining,out var renderedV2)' in s
+assert 'config.BmrReferenceEnabled=bmrEnabled;Save()' in phase_ui
+print('PASS V1 UCoB unchanged and V2 six independent duty controls, exact read-only handler, complete residual budget')
