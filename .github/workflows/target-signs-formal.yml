@@ -1,0 +1,39 @@
+name: Validate formal Draw 0.1.25
+on:
+  push:
+    branches: [main, preview/target-signs-formal-025]
+    paths: ['.github/workflows/target-signs-formal.yml','packages/0.1.25.0/**']
+permissions:
+  contents: read
+jobs:
+  Validate:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+      - name: Core tests
+        run: dotnet run --project tests/Draw.Tests.csproj -c Release
+      - name: Original ultimate data pack tests
+        run: dotnet run --project tools/UltimatePackTests/UltimatePack.Tests.csproj -c Release -- src/Core/UltimatePack
+      - name: Wiring audit
+        run: python -X utf8 tests/verify_wiring.py
+      - name: API15 references
+        run: |
+          Invoke-WebRequest -Uri https://goatcorp.github.io/dalamud-distrib/latest.zip -OutFile latest.zip
+          Expand-Archive -Force latest.zip -DestinationPath "$env:AppData\XIVLauncher\addon\Hooks\dev"
+      - name: Build source
+        run: dotnet build src/Plugin/XaiverDraw.csproj -c Release
+      - name: Verify exact promoted ZIP and feed
+        run: |
+          python -X utf8 tests/verify_package.py packages/0.1.25.0/XaiverDraw.zip 0.1.25.0
+          python -X utf8 -c "import pathlib,hashlib,json,zipfile; p=pathlib.Path('packages/0.1.25.0'); z=zipfile.ZipFile(p/'XaiverDraw.zip'); assert hashlib.sha256((p/'XaiverDraw.zip').read_bytes()).hexdigest()=='8771c5371b3e6ad9cf53040e8c8e54ab12e8dc362006b9064e3a7af46d54739f'; r=json.loads(pathlib.Path('repo.json').read_text(encoding='utf-8')); assert len(r)==1 and r[0]['AssemblyVersion']=='0.1.25.0' and r[0]['DalamudApiLevel']==15 and r[0]['DownloadLinkInstall'].endswith('packages/0.1.25.0/XaiverDraw.zip') and r[0]['DownloadLinkUpdate']==r[0]['DownloadLinkInstall'] and r[0]['IconUrl'].endswith('packages/0.1.25.0/icon.png'); assert (p/'icon.png').read_bytes()==pathlib.Path('assets/icon.png').read_bytes(); assert z.read('Target-Signs.md').replace(bytes([13,10]),bytes([10]))==pathlib.Path('docs/target-signs.md').read_bytes().replace(bytes([13,10]),bytes([10])); print('PASS exact promoted candidate, source evidence, icon and feed')"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: XaiverDraw-0.1.25-FORMAL-VERIFICATION
+          path: packages/0.1.25.0/XaiverDraw.zip
+          if-no-files-found: error
+          retention-days: 7
