@@ -1538,7 +1538,7 @@ public sealed class Plugin : IDalamudPlugin
                     Save();
                 }
                 ColoredWrap(new Vector4(0xE5/255f,0xE5/255f,0xE5/255f,1),"白灰：已核對的牽線兩端，不指示安全距離、截線、分配或移動。");
-                ColoredWrap(Palette.Color(Palette.Muted),(client.TerritoryType==fight.Territory?bmrEventStatus:"進入本副本才讀取")+"。僅支援已核對的原生事件族，非全機制。");
+                ColoredWrap(Palette.Color(Palette.Muted),(client.TerritoryType==fight.Territory?bmrEventStatus:"進入本副本才讀取")+"。僅支援已核對的原生事件族，非全機制。新增端點須相容 BMR .3917，投影未實際出現時不顯示。");
                 if(BmrBaitShapeReference.Supported(fight.Territory))
                 {
                     bool shapeEnabled=config.EnabledBmrBaitShapeDuties.Contains(fight.Territory);

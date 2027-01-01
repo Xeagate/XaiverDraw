@@ -264,3 +264,6 @@ assert 'config.Enabled&&shapeOptIn&&config.EnabledUltimateDuties.Contains(bmrZon
 assert 'bmrIncomplete||targetIncomplete||circleIncomplete||eventIncomplete?0:ownBudget.BmrRemaining-bmrLines.Count-bmrTargetLines.Count-bmrCircleLines.Count-bmrEventLines.Count' in s
 assert 'config.EnabledBmrBaitShapeDuties.Add(fight.Territory)' in phase_ui and 'config.EnabledBmrBaitShapeDuties.Remove(fight.Territory)' in phase_ui
 print('PASS separate default-off noncircle bait reference and lowest-priority complete budget')
+
+assert '新增端點須相容 BMR .3917，投影未實際出現時不顯示。' in s
+print('PASS unchanged observed endpoint controls and explicit projection scope')
