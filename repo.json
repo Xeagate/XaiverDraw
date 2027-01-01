@@ -3,8 +3,8 @@
     "Author": "Xaiver｜Maintained by Xiaoye",
     "Name": "Xaiver Draw",
     "InternalName": "XaiverDraw",
-    "AssemblyVersion": "0.1.25.0",
-    "Description": "即時戰場與回放新增17種角色目標標記，獨立匿名標記變更記錄，保留場標與62個視覺條目；唯讀非安全判定。",
+    "AssemblyVersion": "0.1.26.0",
+    "Description": "七絕新增六場獨立預設關閉的 BMR V2 當前風險區域唯讀參考；保留絕巴哈 V1、場標、目標標記與62個原生視覺條目；不代表全機制或安全判定。",
     "ApplicableVersion": "any",
     "RepoUrl": "https://github.com/Xeagate/XaiverDraw",
     "Tags": [
@@ -16,12 +16,12 @@
     "LoadSync": false,
     "CanUnloadAsync": false,
     "LoadPriority": 0,
-    "IconUrl": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.25.0/icon.png",
+    "IconUrl": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.26.0/icon.png",
     "Punchline": "繁中自訂戰鬥讀條輪廓預覽",
     "AcceptsFeedback": true,
-    "DownloadLinkInstall": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.25.0/XaiverDraw.zip",
-    "DownloadLinkUpdate": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.25.0/XaiverDraw.zip",
-    "LastUpdate": 1798774440,
+    "DownloadLinkInstall": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.26.0/XaiverDraw.zip",
+    "DownloadLinkUpdate": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.26.0/XaiverDraw.zip",
+    "LastUpdate": 1798776267,
     "IsHide": false,
     "IsTestingExclusive": false
   }
