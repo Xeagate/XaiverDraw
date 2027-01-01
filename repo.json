@@ -3,8 +3,8 @@
     "Author": "Xaiver｜Maintained by Xiaoye",
     "Name": "Xaiver Draw",
     "InternalName": "XaiverDraw",
-    "AssemblyVersion": "0.1.27.0",
-    "Description": "七絕獨立預設關閉的 BMR 分攤／分散目標唯讀輪廓，保留 V1/V2、場標、目標標記與62個原生視覺條目；不代表全機制、集合指令或安全判定。",
+    "AssemblyVersion": "0.1.28.0",
+    "Description": "新增獨立預設關閉的原生塔圈（六場）與圓形誘導（七場）唯讀參考，保留 V1/V2、分攤／分散、場標、目標標記及62個原生視覺條目；非全機制、分配或安全判定。",
     "ApplicableVersion": "any",
     "RepoUrl": "https://github.com/Xeagate/XaiverDraw",
     "Tags": [
@@ -16,12 +16,12 @@
     "LoadSync": false,
     "CanUnloadAsync": false,
     "LoadPriority": 0,
-    "IconUrl": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.27.0/icon.png",
+    "IconUrl": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.28.0/icon.png",
     "Punchline": "繁中自訂戰鬥讀條輪廓預覽",
     "AcceptsFeedback": true,
-    "DownloadLinkInstall": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.27.0/XaiverDraw.zip",
-    "DownloadLinkUpdate": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.27.0/XaiverDraw.zip",
-    "LastUpdate": 1798780691,
+    "DownloadLinkInstall": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.28.0/XaiverDraw.zip",
+    "DownloadLinkUpdate": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.28.0/XaiverDraw.zip",
+    "LastUpdate": 1798781637,
     "IsHide": false,
     "IsTestingExclusive": false
   }
