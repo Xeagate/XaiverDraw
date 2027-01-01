@@ -3,8 +3,8 @@
     "Author": "Xaiver｜Maintained by Xiaoye",
     "Name": "Xaiver Draw",
     "InternalName": "XaiverDraw",
-    "AssemblyVersion": "0.1.31.0",
-    "Description": "新增相容 BMR .3917 原生牽線端點，沿用預設關閉的唯讀選項，拒絕未生成或不明確投影；既有62條目、V1/V2和所有其他唯讀輪廓不變。不代表全機制、安全距離、分工或走位。",
+    "AssemblyVersion": "0.1.32.0",
+    "Description": "相容 BMR .3918 的絕亞實際十字及絕伊甸 Blastburn 固定距離量尺，沿用預設關閉選項；原有62條目與其他唯讀功能保留。不代表全七絕、安全位置、落點、方向或走位。",
     "ApplicableVersion": "any",
     "RepoUrl": "https://github.com/Xeagate/XaiverDraw",
     "Tags": [
@@ -16,12 +16,12 @@
     "LoadSync": false,
     "CanUnloadAsync": false,
     "LoadPriority": 0,
-    "IconUrl": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.31.0/icon.png",
+    "IconUrl": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.32.0/icon.png",
     "Punchline": "繁中自訂戰鬥讀條輪廓預覽",
     "AcceptsFeedback": true,
-    "DownloadLinkInstall": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.31.0/XaiverDraw.zip",
-    "DownloadLinkUpdate": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.31.0/XaiverDraw.zip",
-    "LastUpdate": 1798797691,
+    "DownloadLinkInstall": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.32.0/XaiverDraw.zip",
+    "DownloadLinkUpdate": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.32.0/XaiverDraw.zip",
+    "LastUpdate": 1798798615,
     "IsHide": false,
     "IsTestingExclusive": false
   }
