@@ -15,12 +15,12 @@ public static class BmrEventReference
         var keys=e.EnumerateObject().Select(p=>p.Name).ToArray();
         return keys.Length==names.Length&&keys.Distinct(StringComparer.Ordinal).Count()==keys.Length&&keys.All(k=>names.Contains(k,StringComparer.Ordinal));
     }
-    public static bool KnockbackDuty(uint t)=>t is 777 or 968 or 1363;
+    public static bool KnockbackDuty(uint t)=>t is 777 or 968 or 1238 or 1363;
     public static List<uint> NormalizeKnockbacks(IEnumerable<uint>? duties)=>(duties??[]).Where(KnockbackDuty).Distinct().ToList();
     public static List<uint> NormalizeTethers(IEnumerable<uint>? duties)=>(duties??[]).Where(BmrReferenceV2.Supported).Distinct().ToList();
     private static bool Distance(string module,float distance)=>(module,distance) switch
     {
-        ("UWU",24f) or ("UWU",10f) or ("DSW1",16f) or ("DSW2",16f) or ("DMU",15f)=>true,_=>false
+        ("UWU",24f) or ("UWU",10f) or ("DSW1",16f) or ("DSW2",16f) or ("DMU",15f) or ("FRU",15f)=>true,_=>false
     };
     private static bool Valid(Row? r,string module)=>r is not null&&In(r.X,-10000,10000)&&In(r.Z,-10000,10000)&&r.Kind switch
     {

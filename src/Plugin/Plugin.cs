@@ -1538,7 +1538,7 @@ public sealed class Plugin : IDalamudPlugin
                     Save();
                 }
                 ColoredWrap(new Vector4(0xE5/255f,0xE5/255f,0xE5/255f,1),"白灰：已核對的牽線兩端，不指示安全距離、截線、分配或移動。");
-                ColoredWrap(Palette.Color(Palette.Muted),(client.TerritoryType==fight.Territory?bmrEventStatus:"進入本副本才讀取")+"。僅支援已核對的原生事件族，非全機制。新增端點須相容 BMR .3917，投影未實際出現時不顯示。");
+                ColoredWrap(Palette.Color(Palette.Muted),(client.TerritoryType==fight.Territory?bmrEventStatus:"進入本副本才讀取")+"。僅支援已核對的原生事件族，非全機制。新增端點須相容 BMR .3917，投影未實際出現時不顯示。絕伊甸 Blastburn 量尺與絕亞實際十字須相容 BMR .3918。");
                 if(BmrBaitShapeReference.Supported(fight.Territory))
                 {
                     bool shapeEnabled=config.EnabledBmrBaitShapeDuties.Contains(fight.Territory);
@@ -1717,7 +1717,7 @@ public sealed class Plugin : IDalamudPlugin
         ImGui.TextWrapped($"BMR 參考：絕巴哈 V1 {(config.BmrReferenceEnabled?"啟用":"停用")}｜其餘六絕 V2 已選 {config.EnabledBmrReferenceDuties.Count}/6｜{bmrReferenceStatus}");
         ImGui.TextWrapped($"BMR 目標參考：七絕已選 {config.EnabledBmrTargetDuties.Count}/7｜{bmrTargetStatus}");
         ImGui.TextWrapped($"BMR 塔圈已選 {config.EnabledBmrTowerDuties.Count}/6｜圓形誘導已選 {config.EnabledBmrBaitDuties.Count}/7｜{bmrCircleStatus}");
-        ImGui.TextWrapped($"BMR 擊退來源已選 {config.EnabledBmrKnockbackDuties.Count}/3｜牽線端點已選 {config.EnabledBmrTetherDuties.Count}/7｜{bmrEventStatus}");
+        ImGui.TextWrapped($"BMR 擊退來源已選 {config.EnabledBmrKnockbackDuties.Count}/4｜牽線端點已選 {config.EnabledBmrTetherDuties.Count}/7｜{bmrEventStatus}");
         ImGui.TextWrapped("目前只有已驗證來源的 62 個視覺條目（61 個獨立規則、1 個定位標記），非七絕全機制。缺項不以假開關補數。");
         Section("外觀","主題只套用在 Xaiver Draw 視窗");
         ImGui.TextWrapped("液態玻璃・主題配色");

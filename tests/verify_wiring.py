@@ -267,3 +267,7 @@ print('PASS separate default-off noncircle bait reference and lowest-priority co
 
 assert '新增端點須相容 BMR .3917，投影未實際出現時不顯示。' in s
 print('PASS unchanged observed endpoint controls and explicit projection scope')
+
+assert 'BMR 擊退來源已選 {config.EnabledBmrKnockbackDuties.Count}/4' in s
+assert '絕伊甸 Blastburn 量尺與絕亞實際十字須相容 BMR .3918。' in s
+print('PASS exact FRU observed ruler opt-in and unchanged existing V2 selection')

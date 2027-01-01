@@ -6,7 +6,7 @@ internal static class BmrEventReferenceTests
     public static void Run(Action<bool,string> check)
     {
         var tether=new BmrEventReference.Row(1,30,40,35,45,0);
-        (uint Z,string M,int N,float Distance)[] cases=[(733,"UCOB",6,0),(777,"UWU",5,24),(887,"TEA",4,0),(968,"DSW1",2,16),(968,"DSW2",7,16),(1122,"TOP",6,0),(1238,"FRU",4,0),(1363,"DMU",5,15)];
+        (uint Z,string M,int N,float Distance)[] cases=[(733,"UCOB",6,0),(777,"UWU",5,24),(887,"TEA",4,0),(968,"DSW1",2,16),(968,"DSW2",7,16),(1122,"TOP",6,0),(1238,"FRU",4,15),(1363,"DMU",5,15)];
         foreach(var c in cases)for(int i=0;i<c.N;i++)
         {
             var rows=new List<BmrEventReference.Row>{tether};if(c.Distance>0)rows.Add(new(0,100,100,0,0,c.Distance));
@@ -31,6 +31,6 @@ internal static class BmrEventReferenceTests
         check(!BmrEventReference.TryRead(raw.Replace("\"Kind\":0","\"Kind\":0,\"Kind\":0"),777,123,2,out _),"duplicate JSON field rejected");
         check(!BmrEventReference.TryRead(JsonSerializer.Serialize(d with{Events=Enumerable.Range(0,65).Select(i=>tether with{ToX=100+i}).ToArray()}),777,123,2,out _),"over-limit wire rejected");
         check(!BmrEventReference.TryRead(raw,777,123,2.501f,out _)&&!BmrEventReference.TryRead("",777,123,2,out _),"wrong floor/missing state clears");
-        check(BmrEventReference.NormalizeKnockbacks([733,777,968,1363,1363]).SequenceEqual(new uint[]{777,968,1363})&&BmrEventReference.NormalizeTethers(null).Count==0,"exact opt-in duty set");
+        check(BmrEventReference.NormalizeKnockbacks([733,777,968,1238,1363,1363]).SequenceEqual(new uint[]{777,968,1238,1363})&&BmrEventReference.NormalizeTethers(null).Count==0,"exact opt-in duty set");
     }
 }
