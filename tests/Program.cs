@@ -248,6 +248,7 @@ BmrReferenceTests.Run(Check);
 BmrReferenceV2Tests.Run(Check);
 BmrTargetReferenceTests.Run(Check);
 BmrCircleReferenceTests.Run(Check);
+BmrEventReferenceTests.Run(Check);
 OutlineBudgetTests.Run(Check);
 SplatoonLayoutTests.Run(Check);
 ReplayEditingTests.Run(Check);

@@ -34,6 +34,8 @@ public sealed class Config : IPluginConfiguration
     public List<uint> EnabledBmrTargetDuties {get;set;}=[]; // target circles, independent opt-in
     public List<uint> EnabledBmrTowerDuties {get;set;}=[];
     public List<uint> EnabledBmrBaitDuties {get;set;}=[];
+    public List<uint> EnabledBmrKnockbackDuties {get;set;}=[];
+    public List<uint> EnabledBmrTetherDuties {get;set;}=[];
     public List<Rule> Rules { get; set; } = [];
     public List<ManualShape> Manual { get; set; } = [];
     public float Zoom { get; set; } = 4;
@@ -61,6 +63,8 @@ public sealed class Plugin : IDalamudPlugin
     readonly ICallGateSubscriber<uint,ulong,string> bmrReferenceV2;
     readonly ICallGateSubscriber<uint,ulong,string> bmrTargetReference;
     readonly ICallGateSubscriber<uint,ulong,string> bmrCircleReference;
+    readonly ICallGateSubscriber<uint,ulong,string> bmrEventReference;
+    string bmrEventStatus="尚未啟用";
     string bmrCircleStatus="尚未啟用";
     string bmrTargetStatus="尚未啟用";
     string bmrReferenceStatus="尚未啟用";
@@ -141,6 +145,7 @@ public sealed class Plugin : IDalamudPlugin
         bmrReferenceV2=pi.GetIpcSubscriber<uint,ulong,string>("XaiverBossModReborn.Draw.ReferenceV2");
         bmrTargetReference=pi.GetIpcSubscriber<uint,ulong,string>("XaiverBossModReborn.Draw.TargetReferenceV1");
         bmrCircleReference=pi.GetIpcSubscriber<uint,ulong,string>("XaiverBossModReborn.Draw.CircleReferenceV1");
+        bmrEventReference=pi.GetIpcSubscriber<uint,ulong,string>("XaiverBossModReborn.Draw.EventReferenceV1");
         homeIcon=textures.GetFromManifestResource(typeof(Plugin).Assembly,"XaiverDraw.Icon.png");
         var oldVersion=config.Version;
         config.Version=2;config.GlassFamily=GlassCatalog.Migrate(config.GlassFamily,config.Theme,savedConfig is null);config.GlassDensity=GlassCatalog.Density(config.GlassDensity);
@@ -151,6 +156,8 @@ public sealed class Plugin : IDalamudPlugin
         config.EnabledBmrTargetDuties=BmrTargetReference.Normalize(config.EnabledBmrTargetDuties);
         config.EnabledBmrTowerDuties=BmrCircleReference.NormalizeTowers(config.EnabledBmrTowerDuties);
         config.EnabledBmrBaitDuties=BmrCircleReference.NormalizeBaits(config.EnabledBmrBaitDuties);
+        config.EnabledBmrKnockbackDuties=BmrEventReference.NormalizeKnockbacks(config.EnabledBmrKnockbackDuties);
+        config.EnabledBmrTetherDuties=BmrEventReference.NormalizeTethers(config.EnabledBmrTetherDuties);
         config.EnabledUltimateRules=(config.EnabledUltimateRules??[]).Where(key=>ultimate.Fights.SelectMany(f=>f.Rules).Any(r=>UltimateCatalog.Key(r)==key)).Distinct().ToList();
         config.EnabledUcobHazards=(config.EnabledUcobHazards??[]).Where(key=>UcobHazards.Catalog.Any(h=>h.Key==key)).Distinct().ToList();
         config.EnabledUcobObjectives=(config.EnabledUcobObjectives??[]).Where(key=>UcobObjectives.Catalog.Any(h=>h.Key==key)).Distinct().ToList();
@@ -351,6 +358,7 @@ public sealed class Plugin : IDalamudPlugin
             catch(Exception){bmrTargetStatus="BMR 尚未提供目標參考介面";}
         }
         IReadOnlyList<StyledSegment> bmrCircleLines=[];
+        bool circleIncomplete=false;
         bool towersOptIn=config.EnabledBmrTowerDuties.Contains(bmrZone),baitsOptIn=config.EnabledBmrBaitDuties.Contains(bmrZone);
         bmrCircleStatus=towersOptIn||baitsOptIn?"等待目前副本進戰及原生資料":"目前副本塔／誘導參考未啟用";
         if(BmrReferenceV2.Eligible(active,config.Enabled&&(towersOptIn||baitsOptIn)&&config.EnabledUltimateDuties.Contains(bmrZone),inDuty,
@@ -362,13 +370,32 @@ public sealed class Plugin : IDalamudPlugin
                 {
                     bmrCircleLines=BmrCircleReference.Lines(circles,local.Position.Y,bmrIncomplete||targetIncomplete?0:ownBudget.BmrRemaining-bmrLines.Count-bmrTargetLines.Count,towersOptIn,baitsOptIn,out var renderedCircles);
                     var selectedCircles=circles!.Circles.Count(r=>r.Kind==0?towersOptIn:baitsOptIn);
+                    circleIncomplete=renderedCircles!=selectedCircles;
                     bmrCircleStatus=$"BMR 塔／誘導圓形｜完整顯示 {renderedCircles}/{selectedCircles} 個";
                 }
                 else bmrCircleStatus="BMR 尚無有效塔／誘導資料";
             }
             catch(Exception){bmrCircleStatus="BMR 尚未提供塔／誘導參考介面";}
         }
-        var ruleLines=ownLines.Concat(bmrLines).Concat(bmrTargetLines).Concat(bmrCircleLines).ToArray();
+        IReadOnlyList<StyledSegment> bmrEventLines=[];
+        bool knockbacksOptIn=config.EnabledBmrKnockbackDuties.Contains(bmrZone),tethersOptIn=config.EnabledBmrTetherDuties.Contains(bmrZone);
+        bmrEventStatus=knockbacksOptIn||tethersOptIn?"等待目前副本進戰及原生事件":"目前副本擊退／牽線參考未啟用";
+        if(BmrReferenceV2.Eligible(active,config.Enabled&&(knockbacksOptIn||tethersOptIn)&&config.EnabledUltimateDuties.Contains(bmrZone),inDuty,
+            condition[ConditionFlag.InCombat],bmrZone,local?.GameObjectId??0))
+        {
+            try
+            {
+                if(BmrEventReference.TryRead(bmrEventReference.InvokeFunc(bmrZone,local!.GameObjectId),bmrZone,local.GameObjectId,local.Position.Y,out var events))
+                {
+                    bmrEventLines=BmrEventReference.Lines(events,local.Position.Y,bmrIncomplete||targetIncomplete||circleIncomplete?0:ownBudget.BmrRemaining-bmrLines.Count-bmrTargetLines.Count-bmrCircleLines.Count,knockbacksOptIn,tethersOptIn,out var renderedEvents);
+                    var selectedEvents=events!.Events.Count(r=>r.Kind==0?knockbacksOptIn:tethersOptIn);
+                    bmrEventStatus=$"BMR 來源／牽線｜完整顯示 {renderedEvents}/{selectedEvents}";
+                }
+                else bmrEventStatus="BMR 尚無有效來源／牽線事件";
+            }
+            catch(Exception){bmrEventStatus="BMR 尚未提供來源／牽線參考介面";}
+        }
+        var ruleLines=ownLines.Concat(bmrLines).Concat(bmrTargetLines).Concat(bmrCircleLines).Concat(bmrEventLines).ToArray();
         var manualLines=ManualLines(config.Manual,manualCenter,manualFacing);
         var draftLines=preview?ManualLines([manualDraftActive?ManualDraft():manualDraft],manualCenter,manualFacing):[];
         var currentMap=new MapIdentity(client.TerritoryType,client.MapId);
@@ -1470,6 +1497,24 @@ public sealed class Plugin : IDalamudPlugin
                 }
                 ColoredWrap(new Vector4(0xF8/255f,0x7C/255f,0x65/255f,1),"珊瑚色：圓形誘導輪廓（非走位指令）");
                 ColoredWrap(Palette.Color(Palette.Muted),(client.TerritoryType==fight.Territory?bmrCircleStatus:"進入本副本才讀取")+"。不提供踩塔人數、分配、安全點、方向或移動指令。");
+                if(BmrEventReference.KnockbackDuty(fight.Territory))
+                {
+                    bool knockbackEnabled=config.EnabledBmrKnockbackDuties.Contains(fight.Territory);
+                    if(ImGui.Checkbox("BMR 已觀察讀條擊退來源量尺（唯讀）",ref knockbackEnabled))
+                    {
+                        if(knockbackEnabled)config.EnabledBmrKnockbackDuties.Add(fight.Territory);else config.EnabledBmrKnockbackDuties.Remove(fight.Territory);
+                        Save();
+                    }
+                    ColoredWrap(new Vector4(0x6A/255f,0xBC/255f,0xDF/255f,1),"藍色虛線：固定水平量尺，只表示擊退來源和原生距離，非實際方向、落點或安全路徑。");
+                }
+                bool tetherEnabled=config.EnabledBmrTetherDuties.Contains(fight.Territory);
+                if(ImGui.Checkbox("BMR 已觀察牽線端點（唯讀）",ref tetherEnabled))
+                {
+                    if(tetherEnabled)config.EnabledBmrTetherDuties.Add(fight.Territory);else config.EnabledBmrTetherDuties.Remove(fight.Territory);
+                    Save();
+                }
+                ColoredWrap(new Vector4(0xE5/255f,0xE5/255f,0xE5/255f,1),"白灰：已核對的牽線兩端，不指示安全距離、截線、分配或移動。");
+                ColoredWrap(Palette.Color(Palette.Muted),(client.TerritoryType==fight.Territory?bmrEventStatus:"進入本副本才讀取")+"。僅支援已核對的原生事件族，非全機制。");
                 foreach(var phase in fight.Phases)
                 {
                     ImGui.PushID(phase.Name);
@@ -1638,6 +1683,7 @@ public sealed class Plugin : IDalamudPlugin
         ImGui.TextWrapped($"BMR 參考：絕巴哈 V1 {(config.BmrReferenceEnabled?"啟用":"停用")}｜其餘六絕 V2 已選 {config.EnabledBmrReferenceDuties.Count}/6｜{bmrReferenceStatus}");
         ImGui.TextWrapped($"BMR 目標參考：七絕已選 {config.EnabledBmrTargetDuties.Count}/7｜{bmrTargetStatus}");
         ImGui.TextWrapped($"BMR 塔圈已選 {config.EnabledBmrTowerDuties.Count}/6｜圓形誘導已選 {config.EnabledBmrBaitDuties.Count}/7｜{bmrCircleStatus}");
+        ImGui.TextWrapped($"BMR 擊退來源已選 {config.EnabledBmrKnockbackDuties.Count}/3｜牽線端點已選 {config.EnabledBmrTetherDuties.Count}/7｜{bmrEventStatus}");
         ImGui.TextWrapped("目前只有已驗證來源的 62 個視覺條目（61 個獨立規則、1 個定位標記），非七絕全機制。缺項不以假開關補數。");
         Section("外觀","主題只套用在 Xaiver Draw 視窗");
         ImGui.TextWrapped("液態玻璃・主題配色");

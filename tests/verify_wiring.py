@@ -182,7 +182,7 @@ assert 'ImGui.ColorEdit4(' in style_ui and 'config.UltimateColors[key]=ImGui.Col
 assert 'UltimateVisualStyle.Preview(ultimate,territory,key,config.UltimateColors)' in style_ui and 'UltimateVisualStyle.Fit(' in style_ui
 assert 'ImGui.GetWindowDrawList()' in style_ui and 'ImGui.Dummy(size)' in style_ui
 assert all(token not in style_ui for token in ['WorldLines(', 'GetBackgroundDrawList','mapRecording.', 'config.Enabled', 'config.Rules', 'ManualFrame(', 'preview=true'])
-assert 'BmrReference.Lines(bmrSnapshot,local.Position.Y,ownBudget.BmrRemaining,out var renderedShapes)' in s and 'ownLines.Concat(bmrLines).Concat(bmrTargetLines).Concat(bmrCircleLines).ToArray()' in s and '完整顯示 {renderedShapes} 個' in s and 'bmrLines.Take(' not in s and 'frames.Draw(active && config.Enabled,client.TerritoryType,enabledRules' in s
+assert 'BmrReference.Lines(bmrSnapshot,local.Position.Y,ownBudget.BmrRemaining,out var renderedShapes)' in s and 'ownLines.Concat(bmrLines).Concat(bmrTargetLines).Concat(bmrCircleLines).Concat(bmrEventLines).ToArray()' in s and '完整顯示 {renderedShapes} 個' in s and 'bmrLines.Take(' not in s and 'frames.Draw(active && config.Enabled,client.TerritoryType,enabledRules' in s
 print('PASS isolated per-rule RGBA runtime color path and local-only transparent preview')
 
 # Complete independent shape prefix in production, no global line clipping.
@@ -240,7 +240,7 @@ assert 'bmrTargetReference=pi.GetIpcSubscriber<uint,ulong,string>("XaiverBossMod
 assert 'config.EnabledBmrTargetDuties.Add(fight.Territory)' in phase_ui and 'config.EnabledBmrTargetDuties.Remove(fight.Territory)' in phase_ui
 assert 'config.Enabled&&targetOptIn&&config.EnabledUltimateDuties.Contains(bmrZone)' in s
 assert 'bmrIncomplete?0:ownBudget.BmrRemaining-bmrLines.Count' in s
-assert 'var ruleLines=ownLines.Concat(bmrLines).Concat(bmrTargetLines).Concat(bmrCircleLines).ToArray();' in s
+assert 'var ruleLines=ownLines.Concat(bmrLines).Concat(bmrTargetLines).Concat(bmrCircleLines).Concat(bmrEventLines).ToArray();' in s
 print('PASS independent seven-ultimate target circles, no native rule replacement; lowest-priority atomic budget')
 
 assert 'config.EnabledBmrTowerDuties=BmrCircleReference.NormalizeTowers(config.EnabledBmrTowerDuties)' in s
@@ -249,3 +249,10 @@ assert 'bmrCircleReference=pi.GetIpcSubscriber<uint,ulong,string>("XaiverBossMod
 assert 'bmrIncomplete||targetIncomplete?0:ownBudget.BmrRemaining-bmrLines.Count-bmrTargetLines.Count' in s
 assert 'config.EnabledBmrTowerDuties.Add(fight.Territory)' in phase_ui and 'config.EnabledBmrBaitDuties.Add(fight.Territory)' in phase_ui
 print('PASS independent native tower and circular bait opt-in, atomic last-priority budget, existing native and BMR layers preserved')
+
+assert 'config.EnabledBmrKnockbackDuties=BmrEventReference.NormalizeKnockbacks(config.EnabledBmrKnockbackDuties)' in s
+assert 'config.EnabledBmrTetherDuties=BmrEventReference.NormalizeTethers(config.EnabledBmrTetherDuties)' in s
+assert 'bmrEventReference=pi.GetIpcSubscriber<uint,ulong,string>("XaiverBossModReborn.Draw.EventReferenceV1")' in s
+assert 'bmrIncomplete||targetIncomplete||circleIncomplete?0:ownBudget.BmrRemaining-bmrLines.Count-bmrTargetLines.Count-bmrCircleLines.Count' in s
+assert 'config.EnabledBmrKnockbackDuties.Add(fight.Territory)' in phase_ui and 'config.EnabledBmrTetherDuties.Add(fight.Territory)' in phase_ui
+print('PASS independent confirmed knockback ruler and tether endpoint opt-ins, complete residual budget and no old layer changes')
