@@ -2,7 +2,7 @@
   "Author": "Xaiver｜Maintained by Xiaoye",
   "Name": "Xaiver Draw",
   "InternalName": "XaiverDraw",
-  "AssemblyVersion": "0.1.33.0",
+  "AssemblyVersion": "0.1.34.0",
   "Description": "依區域與敵方讀條技能 ID 顯示自行設定的幾何輪廓，僅視覺預覽，無自動操作。",
   "Punchline": "繁中自訂戰鬥讀條輪廓預覽",
   "DalamudApiLevel": 15,

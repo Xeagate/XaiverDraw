@@ -741,6 +741,8 @@ public sealed class Plugin : IDalamudPlugin
         ImGui.Checkbox("記錄戰場（僅記憶體）",ref mapCapture);FlowNext();
         if(ImGui.Button("清除錄製")){mapRecording.Clear();replay=false;replayIndex=0;replayDraft=null;replayEdit=false;cachedReplayLast=null;cachedReplayDraft=null;cachedReplayPreview=[];actorSearch="";}
         FlowNext();ImGui.Text($"{mapRecording.Frames.Count}/{MapRecording.Capacity} 幀");
+        ImGui.TextWrapped($"錄製只保留實際已顯示的完整輪廓，非安全判定。線段記憶體 {mapRecording.StoredSegments:N0}/{MapRecording.MaxStoredSegments:N0}。");
+        if(mapRecording.BudgetEvictions>0)ImGui.TextWrapped($"輪廓密集，為保留完整新幀已淘汰 {mapRecording.BudgetEvictions:N0} 筆較舊觀察。");
         if(mapRecording.Frames.Count>0)
         {
             if(ImGui.Checkbox("回放模式（地圖與草稿）",ref replay)){replayIndex=mapRecording.Frames.Count-1;mapCapture=false;mapIdentity=null;actorSearch="";livePlayerNames.Clear();}
@@ -755,6 +757,7 @@ public sealed class Plugin : IDalamudPlugin
                     actors=frame.Casts.ToList();
                     center=frame.Actors.FirstOrDefault(a=>a.Kind==ActorKind.Self)?.Position??Vector3.Zero;
                     ImGui.Text($"回放：區域 {currentMap.Territory}／地圖 {currentMap.MapId}　{frame.Seconds-mapRecording.Frames[0].Seconds:F1} 秒");
+                    if(frame.RuleLayerOmitted)ImGui.TextWrapped("此幀輪廓資料異常或超過上限，整層省略以避免殘缺圖形；不是場上沒有危害。");
                     foreach(var cast in frame.Casts.Where(c=>c.Enemy&&c.Casting&&c.NativeAction&&c.Action>0&&c.Territory==currentMap.Territory))
                     {
                         ImGui.PushID(cast.ObjectId.ToString());

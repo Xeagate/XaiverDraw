@@ -273,3 +273,12 @@ print('PASS unchanged observed endpoint controls and explicit projection scope')
 assert 'BMR 擊退來源已選 {config.EnabledBmrKnockbackDuties.Count}/4' in s
 assert '絕伊甸 Blastburn 量尺與絕亞實際十字須相容 BMR .3918。' in s
 print('PASS exact FRU observed ruler opt-in and unchanged existing V2 selection')
+
+# Replay must preserve exact complete live geometry or omit the full invalid layer.
+assert "mapRecording.StoredSegments" in s and "mapRecording.BudgetEvictions" in s and "if(frame.RuleLayerOmitted)" in s
+assert "不是場上沒有危害" in s and "rules=frame.Rules" in s
+replay_core=Path("src/Core/LiveMap.cs").read_text(encoding="utf-8")
+assert "MaxReplaySegments=DrawEngine.MaxSegments" in replay_core and "MaxStoredSegments=Capacity*1024" in replay_core
+assert "if(layerOmitted)ruleLayer=[];" in replay_core and "StoredSegments-=frames[0].Rules.Count" in replay_core
+assert "rules.Where(r=>" not in replay_core and "rules.Take(MaxReplaySegments+1)" in replay_core
+print("PASS exact historical outline frame, bounded aggregate storage and explicit replay omission")

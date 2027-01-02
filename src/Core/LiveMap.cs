@@ -121,10 +121,15 @@ public static class MapFieldWaymarks
         => active&&before.Territory>0&&before.MapId>0&&before==after;
 }
 public sealed record MapFrame(MapIdentity Identity,double Seconds,IReadOnlyList<MapActor> Actors,IReadOnlyList<Cast> Casts,IReadOnlyList<StyledSegment> Rules,
-    IReadOnlyList<MapWaymark>? Waymarks=null,IReadOnlyList<MapTargetSign>? TargetSigns=null);
+    IReadOnlyList<MapWaymark>? Waymarks=null,IReadOnlyList<MapTargetSign>? TargetSigns=null,bool RuleLayerOmitted=false);
 public sealed class MapRecording
 {
-    public const int Capacity=900, MaxActors=80, MaxCasts=64, MaxReplaySegments=1024;
+    public const int Capacity=900, MaxActors=80, MaxCasts=64, MaxReplaySegments=DrawEngine.MaxSegments;
+    // Preserve the previous worst-case total storage (900*1024), but never truncate a
+    // frame containing an already-rendered complete outline. Dense frames shorten history.
+    public const int MaxStoredSegments=Capacity*1024;
+    public int StoredSegments {get;private set;}
+    public long BudgetEvictions {get;private set;}
     public const double Interval=.2;
     readonly List<MapFrame> frames=[];
     public IReadOnlyList<MapFrame> Frames=>frames;
@@ -139,7 +144,7 @@ public sealed class MapRecording
     public static bool Visible(MapActor actor,bool party,bool hostile,bool otherPlayers,bool friendlyNpc,bool dead)
         => actor.Valid && (!actor.Dead||dead||actor.Kind==ActorKind.Self) && (actor.Kind switch
         {ActorKind.Self=>true,ActorKind.Party=>party,ActorKind.Hostile=>hostile,ActorKind.OtherPlayer=>otherPlayers,ActorKind.FriendlyNpc=>friendlyNpc,_=>false});
-    public void Clear()=>frames.Clear();
+    public void Clear(){frames.Clear();StoredSegments=0;BudgetEvictions=0;}
     public bool Capture(bool enabled,MapIdentity id,double now,IEnumerable<MapActor> actors,IEnumerable<Cast> casts,IEnumerable<StyledSegment> rules,IEnumerable<MapWaymark>? waymarks=null,IEnumerable<MapTargetSign>? targetSigns=null)
     {
         if(!enabled||id.Territory==0||id.MapId==0||!double.IsFinite(now)||now<0)return false;
@@ -150,10 +155,23 @@ public sealed class MapRecording
             if(last.Identity==id&&now-last.Seconds<Interval-1e-6)return false;
         }
         var normalizedActors=Normalize(actors);
+        // The live producers enforce the frame budget before adding complete geometry.
+        // If a malformed/oversized layer reaches recording, its shape boundaries cannot
+        // be reconstructed from flat lines; omit it entirely rather than inventing a fragment.
+        var ruleLayer=rules.Take(MaxReplaySegments+1).ToArray();
+        bool layerOmitted=ruleLayer.Length>MaxReplaySegments||
+            ruleLayer.Any(r=>r is null||!DrawEngine.IsFinite(r.Segment.A)||!DrawEngine.IsFinite(r.Segment.B));
+        if(layerOmitted)ruleLayer=[];
         frames.Add(new(id,now,normalizedActors,casts.Where(c=>c.Territory==id.Territory&&c.Casting&&c.NativeAction&&c.Enemy&&c.ObjectId!=0&&
             DrawEngine.IsFinite(c.Center)&&float.IsFinite(c.Facing)&&float.IsFinite(c.Current)&&float.IsFinite(c.Total)&&c.Current>=0&&c.Current<c.Total)
-            .DistinctBy(c=>c.ObjectId).Take(MaxCasts).ToArray(),rules.Where(r=>DrawEngine.IsFinite(r.Segment.A)&&DrawEngine.IsFinite(r.Segment.B)).Take(MaxReplaySegments).ToArray(),MapFieldWaymarks.Normalize(waymarks),MapTargetSigns.NormalizeVisible(targetSigns,normalizedActors)));
-        if(frames.Count>Capacity)frames.RemoveAt(0);
+            .DistinctBy(c=>c.ObjectId).Take(MaxCasts).ToArray(),ruleLayer,MapFieldWaymarks.Normalize(waymarks),MapTargetSigns.NormalizeVisible(targetSigns,normalizedActors),layerOmitted));
+        StoredSegments+=ruleLayer.Length;
+        while(frames.Count>Capacity||StoredSegments>MaxStoredSegments)
+        {
+            if(frames.Count<=Capacity&&StoredSegments>MaxStoredSegments)BudgetEvictions++;
+            StoredSegments-=frames[0].Rules.Count;
+            frames.RemoveAt(0);
+        }
         return true;
     }
     public MapFrame? At(int i)=>i>=0&&i<frames.Count?frames[i]:null;
