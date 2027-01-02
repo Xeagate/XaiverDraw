@@ -3,8 +3,8 @@
     "Author": "Xaiver｜Maintained by Xiaoye",
     "Name": "Xaiver Draw",
     "InternalName": "XaiverDraw",
-    "AssemblyVersion": "0.1.33.0",
-    "Description": "七絕各自獨立配置分頁，副本總開關、BMR 參考及個別機制開關皆在該副本調整；跨階段同一規則同步。全域總開關在設定與說明，既有開關及繪製判斷保留。僅視覺參考。",
+    "AssemblyVersion": "0.1.34.0",
+    "Description": "完整輪廓回放：保留已實際顯示的完整圖形，輪廓密集時縮短歷史並明示省略。七絕獨立配置、既有機制及 BMR 參考不變，僅視覺參考。",
     "ApplicableVersion": "any",
     "RepoUrl": "https://github.com/Xeagate/XaiverDraw",
     "Tags": [
@@ -16,12 +16,12 @@
     "LoadSync": false,
     "CanUnloadAsync": false,
     "LoadPriority": 0,
-    "IconUrl": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.33.0/icon.png",
+    "IconUrl": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.34.0/icon.png",
     "Punchline": "繁中自訂戰鬥讀條輪廓預覽",
     "AcceptsFeedback": true,
-    "DownloadLinkInstall": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.33.0/XaiverDraw.zip",
-    "DownloadLinkUpdate": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.33.0/XaiverDraw.zip",
-    "LastUpdate": 1798825200,
+    "DownloadLinkInstall": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.34.0/XaiverDraw.zip",
+    "DownloadLinkUpdate": "https://raw.githubusercontent.com/Xeagate/XaiverDraw/main/packages/0.1.34.0/XaiverDraw.zip",
+    "LastUpdate": 1798861942,
     "IsHide": false,
     "IsTestingExclusive": false
   }
