@@ -271,6 +271,7 @@ SplatoonLayoutTests.Run(Check);
 ReplayEditingTests.Run(Check);
 HomeCardTests.Run(Check);
 HomeOverviewTests.Run(Check);
+ChineseReadingTests.Run(Check);
 MapFieldWaymarkTests.Run(Check);
 FightWaymarkTests.Run(Check);
 TargetSignTests.Run(Check);

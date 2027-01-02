@@ -6,8 +6,28 @@ public static class HomeOverviewTests
         foreach(float font in new[]{14f,16f,20f,28f})
         foreach(float available in new[]{120f,200f,300f,465f,600f,830f,1050f,1360f})
         {
-            var logo=HomeOverviewLayout.Logo(available,font);
-            check(logo<=available&&logo<=180&&Math.Abs(HomeOverviewLayout.Center(available,logo)*2+logo-available)<.001f,"hero center "+available+"/"+font);
+            var hero=HomeHeroLayout.Measure(available,font,true);
+            check(hero.LogoSize<=available&&hero.LogoSize<=256&&hero.LogoSize<=hero.Width,"hero complete logo "+available+"/"+font);
+            float HeroMeasure(string t,float em)=>t.EnumerateRunes().Sum(r=>r.Value>=0x2e80?em:em*.56f);
+            var credit=HomeHeroLayout.Attribution("0.1.35.0",hero.TextWidth,t=>HeroMeasure(t,font));
+            check(credit.Count==1?credit[0]=="v0.1.35.0｜Xaiver｜Maintained by Xiaoye":credit.SequenceEqual(["v0.1.35.0｜Xaiver","Maintained by Xiaoye"]),"credit is intact, deliberately breaks only between blocks");
+            var blocks=new List<(string,float)>{("Xaiver Draw",font*1.45f),("本機機制視覺化與自訂繪圖",font)};
+            blocks.AddRange(credit.Select(t=>(t,font)));
+            var all=new List<(string Text,float Font)>();
+            foreach(var (text,size) in blocks)
+            {
+                var wrapped=HomeCardLayout.Wrap(text,hero.TextWidth,t=>HeroMeasure(t,size));
+                check(string.Concat(wrapped).Replace(" ","")==text.Replace(" ","")&&wrapped.All(t=>HeroMeasure(t,size)<=hero.TextWidth+.01f),"hero all text retained and wrapped");
+                all.AddRange(wrapped.Select(t=>(t,size)));
+            }
+            float total=all.Sum(l=>l.Font*1.15f);
+            hero=HomeHeroLayout.Measure(available,font,true,total);
+            check(hero.LogoX>=0&&hero.LogoY>=0&&hero.LogoX+hero.LogoSize<=hero.Width+.01f&&hero.LogoY+hero.LogoSize<=hero.Height+.01f,"image unclipped");
+            check(hero.TextX>=0&&hero.TextY>=0&&hero.TextX+hero.TextWidth<=hero.Width+.01f&&hero.TextY+total<=hero.Height+.01f,"hero text unclipped");
+            if(hero.SideBySide)check(hero.TextX>=hero.LogoX+hero.LogoSize+hero.Gap-.01f,"logo left, text right and disjoint");
+            else check(hero.TextY>=hero.LogoY+hero.LogoSize+hero.Gap-.01f,"narrow stacks logo above text");
+            var unavailable=HomeHeroLayout.Measure(available,font,false,total);
+            check(!unavailable.SideBySide&&unavailable.LogoSize==0&&unavailable.TextX==0&&unavailable.TextY==0&&Math.Abs(unavailable.Height-total)<.01f,"missing texture leaves no phantom gap");
             var first=HomeOverviewLayout.Measure(available,font);
             check(first.Width<=available&&first.Width<=32*font&&Math.Abs(first.Left*2+first.Width-available)<.001f,"one centered card column "+available+"/"+font);
             check(first.TitleFont>=font&&first.DetailFont>=font,"actual text never shrunk "+available+"/"+font);
@@ -27,7 +47,8 @@ public static class HomeOverviewTests
             }
         }
         var normal=HomeOverviewLayout.Measure(830,16);
-        check(normal.Width==512&&normal.Height<50&&HomeOverviewLayout.Logo(830,16)==160,"normal 512px column / 160px logo / compact <50px card");
+        check(normal.Width==512&&normal.Height<50&&HomeHeroLayout.Measure(830,16,true).SideBySide&&HomeHeroLayout.Measure(830,16,true).LogoSize==200,"normal workspace keeps compact cards; enlarged 200px hero left/right");
+        check(HomeHeroLayout.Measure(830,20,true).SideBySide&&HomeHeroLayout.Measure(830,20,true).LogoSize==240&&!HomeHeroLayout.Measure(380,20,true).SideBySide,"Chinese 20px profile enlarges image to 240px and narrow fallback stacks");
         check(WorkspaceDashboard.Shortcuts.Select(x=>x.Destination).SequenceEqual([1,2,4,3,5,6]),"single ordered column routes all six tabs");
     }
 }

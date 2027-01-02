@@ -56,17 +56,17 @@ for m in models:
     y+=font*1.6+8
     # Render scrollable content taller than viewport, then visibly crop only viewport.
     content=Image.new('RGB',(w,1600),p["Window"]);c=ImageDraw.Draw(content)
-    logo=Image.open(root/"assets/icon.png").convert("RGBA");size=round(m["Logo"]);logo=logo.resize((size,size),Image.Resampling.LANCZOS)
-    yy=5;content.paste(logo,((w-size)//2,yy),logo);yy+=size+3
-    for t,sc,k in [('Xaiver Draw',1.45,'Accent'),('本機機制視覺化與自訂繪圖',1,'Text'),('v0.1.20.0｜Xaiver｜Maintained by Xiaoye',1,'Muted')]:
-        f=ff(font*sc)
-        if c.textlength(t,font=f)>w-36 and 'Maintained' in t:
-            for a in ['v0.1.20.0｜Xaiver','Maintained by Xiaoye']:
-                centered(c,w/2,round(yy),a,f,p[k]);yy+=font*sc*1.12+4
-        else:centered(c,w/2,round(yy),t,f,p[k]);yy+=font*sc*1.12+4
-    link="GitHub 專案網址（複製）";f=ff(font);tw=c.textlength(link,font=f)+12
-    c.rounded_rectangle((w/2-tw/2,yy,w/2+tw/2,yy+font*1.4),4,fill=p["Raised"])
-    centered(c,w/2,round(yy+1),link,f,p["Text"]);yy+=font*1.4+10
+    hero=m["Hero"]; size=round(hero["LogoSize"]); yy=5
+    left=(w-hero["Width"])/2
+    logo=Image.open(root/"assets/icon.png").convert("RGBA").resize((size,size),Image.Resampling.LANCZOS)
+    content.paste(logo,(round(left+hero["LogoX"]),round(yy+hero["LogoY"])),logo)
+    ty=yy+hero["TextY"]
+    for line in m["HeroLines"]:
+        f=ff(line["Font"])
+        if hero["SideBySide"]: c.text((left+hero["TextX"],ty),line["Text"],anchor="lt",font=f,fill=p[line["Ink"]])
+        else: centered(c,left+hero["TextX"]+hero["TextWidth"]/2,round(ty),line["Text"],f,p[line["Ink"]])
+        ty+=line["Height"]
+    yy+=hero["Height"]+8
     for card in m["Cards"]:
         l=card["Geometry"];x=(w-l["Width"])/2;hrow=l["Height"]
         c.rounded_rectangle((x,yy,x+l["Width"],yy+hrow),5,fill=p["Raised"],outline=p["Border"])
@@ -87,4 +87,4 @@ for m in models:
     if yy>viewheight:d.rectangle((w-7,round(y),w-3,h-24),fill=p["Surface"]);d.rectangle((w-7,round(y),w-3,round(y+viewheight*viewheight/yy)),fill=p["Border"])
     d.rectangle((0,h-22,w,h),fill=p["Surface"])
     d.text((10,h-19),"離線版面示意｜非遊戲實機畫面",font=ff(12),fill=p["Muted"])
-    base.save(out/f"Draw20-home-{w}-{int(font)}.png")
+    base.save(out/f"Draw35-home-{w}-{int(font)}.png")

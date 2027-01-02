@@ -7,7 +7,6 @@ public readonly record struct HomeOverviewLayout(float Width,float Left,float He
     static float Em(float font)=>float.IsFinite(font)&&font>0?Math.Clamp(font,10,64):16;
     static float Available(float width)=>Math.Max(0,float.IsFinite(width)?width:0);
     public static float Center(float available,float item)=>Math.Max(0,(Available(available)-Math.Max(0,item))/2);
-    public static float Logo(float width,float font)=>Math.Min(Available(width),Math.Clamp(Em(font)*10,144,180));
     public static HomeOverviewLayout Measure(float available,float font,int titles=1,int details=1,float nativeLine=0)
     {
         float em=Em(font),width=Math.Min(Available(available),32*em);

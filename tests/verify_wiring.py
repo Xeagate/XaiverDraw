@@ -42,7 +42,9 @@ assert 'nav=WorkspaceNavigation.Settings;toRules=false;' in s
 assert "navigation.SettingsOpen" not in s and "CloseSettingsPage(" not in s
 assert 'OpenPopup("設定")' not in s and 'BeginPopupModal("設定")' not in s and 'OpenPopup("首頁設定")' not in s and 'BeginPopupModal("首頁設定")' not in s
 assert s.count("DrawHelp(active,actors.Count);")==1
-assert "ImGui.SetWindowFontScale(ReadingLayout.Scale(config.ReadingScale))" in s
+assert "ImGui.SetWindowFontScale(fallbackScale)" in s and "ReadingLayout.FontPixels(UiBuilder.DefaultFontSizePx,config.ReadingScale)" in s
+assert "FontNo=3" in s and "DalamudAsset.NotoSansCjkRegular" in s and "ReadingLayout.ChineseRanges()" in s
+assert "using(readingFont.Push())draw(1f)" in s and "pendingReadingFont?.Dispose()" in s and "else draw(ReadingLayout.EffectiveScale(config.ReadingScale))" in s
 assert "MatchChildReadingScale()" in s and "ReadingLayout.ChildScale(workspaceFontSize,ImGui.GetFontSize())" in s
 assert "ReadingLayout.Split(" in s and "ReadingLayout.LogTableWidth(" in s
 assert "ImGui.GetFrameHeight()" in s and "dl.AddText(ImGui.GetFont(),ImGui.GetFontSize()" in s
@@ -163,9 +165,10 @@ print('PASS actual module entry phase/individual/shared controls and unchanged p
 
 header=s.split('void DrawBrandHero()',1)[1].split('void DrawGlobalSwitch',1)[0]
 assert 'homeIcon is {} icon&&icon.TryGetWrap' in header and 'typeof(Plugin).Assembly.GetName().Version' in header
-assert 'DrawBrandHero();' in home and 'Xaiver Draw' in header and 'Xaiver｜Maintained by Xiaoye' in header
-assert 'HomeOverviewLayout.Logo' in header and 'HomeOverviewLayout.Center' in header and 'CenteredHomeText(' in header
-assert 'https://github.com/Xeagate/XaiverDraw' in header and 'ImGui.SetClipboardText(' in header
+assert 'DrawBrandHero();' in home and 'Xaiver Draw' in header and 'HomeHeroLayout.Attribution(' in header and 'Maintained by Xiaoye' in (Path(__file__).resolve().parents[1]/'src/Core/HomeHeroLayout.cs').read_text()
+assert 'HomeHeroLayout.Measure' in header and 'HomeOverviewLayout.Center' in header and 'HomeCardLayout.Wrap(' in header
+assert 'layout.SideBySide' in header and 'layout.LogoSize' in header and 'dl.AddImage(' in header
+assert 'https://github.com/' not in header and 'ImGui.SetClipboardText(' not in header and 'GitHub' not in header
 top=s.split('DrawGlassSurface.Draw(glass);',1)[1].split('if(ImGui.BeginTabBar("工作台"',1)[0]
 assert 'DrawBrand' not in top and 'ImGui.Text' not in top and 'ImGui.Checkbox' not in top
 assert 'WorkspaceDashboard.Summarize(ultimate,config.Enabled,config.EnabledUltimateDuties,UltimateSelection)' in s
@@ -174,7 +177,7 @@ assert 'WorkspaceDashboard.Shortcuts' in home and 'DrawBrandHero();' in home
 assert s.count('WorkspaceDashboard.FightRecord(')==2 and s.count('DrawModuleSelectionStatus();')==2
 assert s.count('DrawGlobalSwitch(active,observedNpcCount);')==1 and s.count('config.Enabled=enabled;Save();')==1
 assert '圖形資料庫###library' in s and '設定與說明###settings' in s
-print('PASS first native tabs, centered large own brand, single-column compact cards, real status moved and no navigation-side selection')
+print('PASS first native tabs, responsive larger original brand and CJK text, no home GitHub clipboard button, single-column cards')
 
 assert 'config.UltimateColors=UltimateVisualStyle.Normalize(ultimate,config.UltimateColors)' in s
 assert 'UltimateVisualStyle.Tint(r,config.UltimateColors)' in s
@@ -194,9 +197,9 @@ assert [draw_flow.index(x) for x in sequence]==sorted(draw_flow.index(x) for x i
 assert draw_flow.count(',ownBudget)')==6
 assert 'customLines.Concat(builtinLines).Concat(hazardLines).Concat(extraLines).Concat(objectiveLines).Concat(positionLines).ToArray()' in draw_flow
 assert '.Take(DrawEngine.MaxSegments)' not in draw_flow and 'ownBudgetWarning=ownBudget.Warning' in draw_flow
-assert 'if(ownBudgetWarning is {} warning)WorldBudgetWarning(warning);' in s
+assert 'if(ownBudgetWarning is {} warning)WithReadingFont(scale=>WorldBudgetWarning(warning,scale));' in s
 warning=s.split('void WorldBudgetWarning(',1)[1].split('void DrawSettings(',1)[0]
-assert 'ImGui.GetForegroundDrawList()' in warning and 'draw.AddText' in warning and 'draw.AddRectFilled' in warning
+assert 'ImGui.GetForegroundDrawList()' in warning and 'draw.AddText(ImGui.GetFont(),size' in warning and 'draw.AddRectFilled' in warning and 'WarningTextLayout.Measure' in warning
 assert not any(x in warning for x in ['ImGui.Begin(', 'Button(', 'SetNextWindow','config.', 'Target','ActionManager'])
 print('PASS independent native complete outline prefix in actual frame and passive warning; no partial line clipping')
 

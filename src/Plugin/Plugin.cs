@@ -1,5 +1,8 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
+using Dalamud.Interface.ManagedFontAtlas;
+using Dalamud.Interface.Utility;
 using Dalamud.Interface.Textures;
 using Dalamud.Utility;
 using Lumina.Excel.Sheets;
@@ -74,6 +77,9 @@ public sealed class Plugin : IDalamudPlugin
     string? ownBudgetWarning;
     readonly WorkspaceNavigation navigation=new();
     float workspaceFontSize=16;
+    IFontHandle readingFont=null!;
+    IFontHandle? pendingReadingFont;
+    float requestedReadingPixels;
     GlassLook glass=null!;
     ThemePalette Palette=>glass.Palette;
     static readonly GlassLook[] NightSwatches=GlassCatalog.Families.Select(f=>GlassCatalog.Resolve(f.Id,false,GlassCatalog.DefaultDensity)).ToArray();
@@ -154,6 +160,8 @@ public sealed class Plugin : IDalamudPlugin
         var oldVersion=config.Version;
         config.Version=2;config.GlassFamily=GlassCatalog.Migrate(config.GlassFamily,config.Theme,savedConfig is null);config.GlassDensity=GlassCatalog.Density(config.GlassDensity);
         glass=GlassCatalog.Resolve(config.GlassFamily,config.GlassDay,config.GlassDensity);config.ReadingScale=ReadingLayout.Scale(config.ReadingScale);
+        requestedReadingPixels=ReadingLayout.FontPixels(UiBuilder.DefaultFontSizePx,config.ReadingScale);
+        readingFont=CreateReadingFont(requestedReadingPixels);
         config.UltimateColors=UltimateVisualStyle.Normalize(ultimate,config.UltimateColors);
         config.EnabledUltimateDuties=(config.EnabledUltimateDuties??[]).Where(id=>ultimate.Fights.Any(f=>f.Territory==id)).Distinct().ToList();
         config.EnabledBmrReferenceDuties=BmrReferenceV2.Normalize(config.EnabledBmrReferenceDuties);
@@ -441,13 +449,14 @@ public sealed class Plugin : IDalamudPlugin
         var seen=(fightEnabled && !fightPaused && mapActive && window)?Observe(observed):[];
         fight.Update(mapActive && window && fightEnabled,fightPaused,dutyOnly,condition[ConditionFlag.BoundByDuty]||condition[ConditionFlag.BoundByDuty56]||condition[ConditionFlag.BoundByDuty95],condition[ConditionFlag.InCombat],currentMap,elapsed.Elapsed.TotalSeconds,seen,recordWaymarks?fieldWaymarkSnapshot:null,targetSignLog);
         mapRecording.Capture(mapActive && window && mapCapture && !replay,currentMap,elapsed.Elapsed.TotalSeconds,visibleMarkers,actors,ruleLines,fieldWaymarks,targetSigns);
-        if(window) DrawSettings(mapActive,center,actors,visibleMarkers,currentMap,ruleLines,manualLines,draftLines,fieldWaymarks,targetSigns);
+        if(window||ownBudgetWarning is not null)RefreshReadingFont();
+        if(window) WithReadingFont(scale=>DrawSettings(mapActive,center,actors,visibleMarkers,currentMap,ruleLines,manualLines,draftLines,fieldWaymarks,targetSigns,scale));
         if(!window) {preview=false;manualWorld=false;}
         if(!active) manualWorld=false;
         if(!window) {record=false;mapCapture=false;fightEnabled=false;livePlayerNames.Clear();actorSearch="";}
         if(!active) return;
         WorldLines(ruleLines);
-        if(ownBudgetWarning is {} warning)WorldBudgetWarning(warning);
+        if(ownBudgetWarning is {} warning)WithReadingFont(scale=>WorldBudgetWarning(warning,scale));
         if(window && manualWorld) WorldLines(manualLines);
         if(window && preview) WorldLines(draftLines);
     }
@@ -648,20 +657,54 @@ public sealed class Plugin : IDalamudPlugin
                 draw.AddLine(a,b,l.Color,2.5f);
         }
     }
+    // An exact-size, plugin-local Traditional Chinese font. The pending atlas does
+    // not blank the current UI; its host fallback is temporary and remains zoomed.
+    IFontHandle CreateReadingFont(float pixels)=>pi.UiBuilder.FontAtlas.NewDelegateFontHandle(e=>e.OnPreBuild(toolkit=>
+    {
+        toolkit.Font=toolkit.AddDalamudAssetFont(DalamudAsset.NotoSansCjkRegular,new SafeFontConfig
+        {
+            FontNo=3,SizePx=pixels,
+            GlyphRanges=ImGuiHelpers.CreateImGuiRangesFrom(ReadingLayout.ChineseRanges()),
+        });
+    }));
+    void RefreshReadingFont()
+    {
+        float target=ReadingLayout.FontPixels(UiBuilder.DefaultFontSizePx,config.ReadingScale);
+        if(Math.Abs(target-requestedReadingPixels)>.01f)
+        {
+            var replacement=CreateReadingFont(target);
+            pendingReadingFont?.Dispose();pendingReadingFont=replacement;requestedReadingPixels=target;
+        }
+        if(pendingReadingFont is {Available:true} ready)
+        {
+            readingFont.Dispose();readingFont=ready;pendingReadingFont=null;
+        }
+    }
+    void WithReadingFont(Action<float> draw)
+    {
+        if(readingFont.Available){using(readingFont.Push())draw(1f);}
+        else draw(ReadingLayout.EffectiveScale(config.ReadingScale));
+    }
     // Draw-only, non-interactive, only when proven native outlines were omitted.
-    void WorldBudgetWarning(string warning)
+    void WorldBudgetWarning(string warning,float scale)
     {
         var viewport=ImGui.GetMainViewport();
-        var size=ImGui.CalcTextSize(warning);
-        if(!float.IsFinite(size.X)||!float.IsFinite(size.Y)||!float.IsFinite(viewport.WorkSize.X)||!float.IsFinite(viewport.WorkSize.Y)||
-            size.X+24>viewport.WorkSize.X||size.Y+34>viewport.WorkSize.Y)return;
-        var pos=viewport.WorkPos+new Vector2((viewport.WorkSize.X-size.X)*.5f,18);
+        float size=ImGui.GetFontSize()*scale;
+        float Width(string text)=>ImGui.CalcTextSize(text).X*scale;
+        var measured=WarningTextLayout.Measure(warning,viewport.WorkSize.X,viewport.WorkSize.Y,
+            Math.Max(size*1.18f,ImGui.GetTextLineHeight()*scale),Width);
+        if(measured is not {} layout)return;
+        var pos=viewport.WorkPos+new Vector2((viewport.WorkSize.X-layout.Width)*.5f,18);
         if(!float.IsFinite(pos.X)||!float.IsFinite(pos.Y))return;
         var draw=ImGui.GetForegroundDrawList();
-        draw.AddRectFilled(pos-new Vector2(8,4),pos+size+new Vector2(8,4),0xE8000000,5);
-        draw.AddText(pos,0xFF80D6FF,warning);
+        draw.AddRectFilled(pos-new Vector2(8,4),pos+new Vector2(layout.Width,layout.Height)+new Vector2(8,4),0xE8000000,5);
+        foreach(var line in layout.Lines)
+        {
+            draw.AddText(ImGui.GetFont(),size,pos+new Vector2((layout.Width-Width(line))*.5f,0),0xFF80D6FF,line);
+            pos.Y+=layout.LineHeight;
+        }
     }
-    void DrawSettings(bool active,Vector3 center,List<Cast> actors,IReadOnlyList<MapActor> markers,MapIdentity currentMap,IReadOnlyList<StyledSegment> rules,IReadOnlyList<StyledSegment> manual,IReadOnlyList<StyledSegment> draft,IReadOnlyList<MapWaymark> fieldWaymarks,IReadOnlyList<MapTargetSign> targetSigns)
+    void DrawSettings(bool active,Vector3 center,List<Cast> actors,IReadOnlyList<MapActor> markers,MapIdentity currentMap,IReadOnlyList<StyledSegment> rules,IReadOnlyList<StyledSegment> manual,IReadOnlyList<StyledSegment> draft,IReadOnlyList<MapWaymark> fieldWaymarks,IReadOnlyList<MapTargetSign> targetSigns,float fallbackScale)
     {
         if(glass.Family.Id!=config.GlassFamily||glass.Light!=config.GlassDay||glass.Density!=config.GlassDensity)
             glass=GlassCatalog.Resolve(config.GlassFamily,config.GlassDay,config.GlassDensity);
@@ -669,7 +712,7 @@ public sealed class Plugin : IDalamudPlugin
         ImGui.SetNextWindowSize(new Vector2(850,700),ImGuiCond.FirstUseEver);
         if(ImGui.Begin("Xaiver Draw｜機制工作台",ref window))
         {
-            ImGui.SetWindowFontScale(ReadingLayout.Scale(config.ReadingScale));workspaceFontSize=ImGui.GetFontSize();
+            ImGui.SetWindowFontScale(fallbackScale);workspaceFontSize=ImGui.GetFontSize();
             DrawGlassSurface.Draw(glass);
             // The native tabs are the first content; no brand/status block above them.
             if(ImGui.BeginTabBar("工作台",ImGuiTabBarFlags.FittingPolicyScroll))
@@ -1018,27 +1061,44 @@ public sealed class Plugin : IDalamudPlugin
     }
     void DrawBrandHero()
     {
-        // Only our own original embedded Xaiver logo, at the center of the home page.
-        float width=ImGui.GetContentRegionAvail().X,originalX=ImGui.GetCursorPosX();
-        float size=HomeOverviewLayout.Logo(width,ImGui.GetFontSize());
-        if(size>0&&homeIcon is {} icon&&icon.TryGetWrap(out var wrap,out _))
+        // Retain the original embedded logo and attribution. The link stays in
+        // package/repository metadata, not as a redundant home clipboard control.
+        float width=ImGui.GetContentRegionAvail().X,font=ImGui.GetFontSize();
+        if(width<=0||font<=0)return;
+        var texture=homeIcon is {} icon&&icon.TryGetWrap(out var wrap,out _)?wrap:null;
+        var initial=HomeHeroLayout.Measure(width,font,texture is not null);
+        float Measure(string t,float size)=>ImGui.CalcTextSize(t).X*size/font;
+        var blocks=new List<(string Text,float Font,uint Ink)>{
+            ("Xaiver Draw",font*1.45f,Palette.Packed(Palette.Accent)),
+            ("本機機制視覺化與自訂繪圖",font,Palette.Packed(Palette.Text))};
+        blocks.AddRange(HomeHeroLayout.Attribution(typeof(Plugin).Assembly.GetName().Version?.ToString()??"",initial.TextWidth,
+            t=>Measure(t,font)).Select(line=>(line,font,Palette.Packed(Palette.Muted))));
+        var lines=new List<(string Text,float Font,float Height,uint Ink)>();
+        foreach(var block in blocks)
         {
-            ImGui.SetCursorPosX(originalX+HomeOverviewLayout.Center(width,size));
-            ImGui.Image(wrap.Handle,new Vector2(size,size));ImGui.SetCursorPosX(originalX);
+            float lineHeight=Math.Max(block.Font*1.15f,ImGui.GetTextLineHeight()*block.Font/font);
+            foreach(var line in HomeCardLayout.Wrap(block.Text,initial.TextWidth,t=>Measure(t,block.Font)))
+                lines.Add((line,block.Font,lineHeight,block.Ink));
         }
-        CenteredHomeText("Xaiver Draw",1.45f,Palette.Packed(Palette.Accent));
-        CenteredHomeText("本機機制視覺化與自訂繪圖",1,Palette.Packed(Palette.Text));
-        CenteredHomeText($"v{typeof(Plugin).Assembly.GetName().Version}｜Xaiver｜Maintained by Xiaoye",1,Palette.Packed(Palette.Muted));
-        const string fullLink="GitHub 專案網址（複製）";
-        float padding=2*ImGui.GetStyle().FramePadding.X;
-        string link=ImGui.CalcTextSize(fullLink).X+padding<=width?fullLink:"GitHub";
-        float buttonWidth=ImGui.CalcTextSize(link).X+padding;
-        if(buttonWidth<=width)
+        var layout=HomeHeroLayout.Measure(width,font,texture is not null,lines.Sum(l=>l.Height));
+        float originalX=ImGui.GetCursorPosX();
+        ImGui.SetCursorPosX(originalX+layout.Left);
+        ImGui.Dummy(new Vector2(layout.Width,layout.Height));
+        var origin=ImGui.GetItemRectMin();var dl=ImGui.GetWindowDrawList();
+        if(texture is not null&&layout.LogoSize>0)
         {
-            ImGui.SetCursorPosX(originalX+HomeOverviewLayout.Center(width,buttonWidth));
-            if(ImGui.Button(link,new Vector2(buttonWidth,0)))ImGui.SetClipboardText("https://github.com/Xeagate/XaiverDraw");
-            ImGui.SetCursorPosX(originalX);
+            var a=origin+new Vector2(layout.LogoX,layout.LogoY);
+            // The embedded logo is square (256x256); display it uncropped.
+            dl.AddImage(texture.Handle,a,a+new Vector2(layout.LogoSize),Vector2.Zero,Vector2.One);
         }
+        float y=layout.TextY;
+        foreach(var line in lines)
+        {
+            float x=layout.TextX+(layout.SideBySide?0:HomeOverviewLayout.Center(layout.TextWidth,Measure(line.Text,line.Font)));
+            dl.AddText(ImGui.GetFont(),line.Font,origin+new Vector2(x,y),line.Ink,line.Text);
+            y+=line.Height;
+        }
+        ImGui.SetCursorPosX(originalX);
     }
     void DrawGlobalSwitch(bool active,int observedNpcCount)
     {
@@ -1712,7 +1772,7 @@ public sealed class Plugin : IDalamudPlugin
         ImGui.TextWrapped($"自訂規則 {config.Rules.Count}｜手動圖形 {config.Manual.Count}");
         ImGui.TextWrapped($"戰鬥記錄：{WorkspaceDashboard.FightRecord(fightEnabled,fightPaused,dutyOnly,active,DashboardInDuty())}｜段落 {fight.Pulls.Count}｜事件 {fight.Events.Count}");
         ImGui.TextWrapped($"地圖：{WorkspaceDashboard.MapRecord(mapCapture,replay,active)}｜錄製 {mapRecording.Frames.Count} 幀");
-        ImGui.TextWrapped($"外觀：{glass.Name}｜文字 {config.ReadingScale:F2}×");
+        ImGui.TextWrapped($"外觀：{glass.Name}｜繁中字體 {ReadingLayout.EffectiveScale(config.ReadingScale):F2}×");
         ImGui.TextWrapped($"BMR 參考：絕巴哈 V1 {(config.BmrReferenceEnabled?"啟用":"停用")}｜其餘六絕 V2 已選 {config.EnabledBmrReferenceDuties.Count}/6｜{bmrReferenceStatus}");
         ImGui.TextWrapped($"BMR 目標參考：七絕已選 {config.EnabledBmrTargetDuties.Count}/7｜{bmrTargetStatus}");
         ImGui.TextWrapped($"BMR 塔圈已選 {config.EnabledBmrTowerDuties.Count}/6｜圓形誘導已選 {config.EnabledBmrBaitDuties.Count}/7｜{bmrCircleStatus}");
@@ -1750,11 +1810,11 @@ public sealed class Plugin : IDalamudPlugin
         if(ImGui.IsItemDeactivatedAfterEdit())Save();
         ImGui.TextWrapped("十四款 Xaiver 同系列色系，每款有晝出與夜幕。保留清晰文字與浮層反光；不使用背景模糊或折射。");
         if(ImGui.Button("恢復預設玻璃外觀")){config.GlassFamily="Neutral";config.GlassDay=false;config.GlassDensity=GlassCatalog.DefaultDensity;Save();}
-        FieldLabel("工作台文字大小（相對於遊戲原字體）");
+        FieldLabel("文字大小（繁中基準增加 15%｜個人倍率）");
         float scale=ReadingLayout.Scale(config.ReadingScale);
         if(ImGui.SliderFloat("##文字大小",ref scale,ReadingLayout.MinScale,ReadingLayout.MaxScale,"%.2f×")){config.ReadingScale=ReadingLayout.Scale(scale);Save();}
         if(ImGui.Button("預設文字大小")){config.ReadingScale=ReadingLayout.DefaultScale;Save();}
-        ImGui.TextWrapped("文字倍率只影響本工作台；視窗縮小改用換行與捲動，不自動縮小文字。");
+        ImGui.TextWrapped($"目前相對於遊戲原字體：{ReadingLayout.EffectiveScale(config.ReadingScale):F2}×；保留個人倍率，只影響本工作台、地圖標籤與輪廓省略通知。視窗縮小改用換行與捲動，不自動縮小文字。");
         Section("使用說明");
         ImGui.TextWrapped("手動畫布以自己或選定的敵方 NPC 為基準。讀條規則支援施法者、自己、原生讀條目標及固定座標。延遲為本機首次觀察後計時，不是命中訊號；不支援地面指定點或複雜多段機制。離線僅為示意設計。");
         ImGui.TextWrapped("資料只存在本機，遊戲外掛不會修改遊戲目標、移動、施放技能或聯網。");
@@ -1769,6 +1829,7 @@ public sealed class Plugin : IDalamudPlugin
         pi.UiBuilder.Draw-=Draw;
         pi.UiBuilder.OpenConfigUi-=OpenSettingsPage;
         pi.UiBuilder.OpenMainUi-=Open;
+        pendingReadingFont?.Dispose();readingFont.Dispose();
         commands.RemoveHandler("/xaiverdraw");
     }
 }
